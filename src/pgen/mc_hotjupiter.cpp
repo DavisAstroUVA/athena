@@ -71,6 +71,8 @@ bool flag_wind = false;
 bool flag_init_neutral;
 bool flag_update_nh;
 bool flag_zero_recomb;
+bool flag_uniform;
+bool flag_cooling;
 
 // parameters for MC radiation transfer
 Real energy_lya;
@@ -91,12 +93,18 @@ bool flag_init_escaped;
 // initialization for timing photons
 const auto global_start_time = std::chrono::system_clock::now();
 
-// sampling from finite stellar spectrum
+// sampling from finite stellar spectra
 bool flag_sample_lya;
 Real spectrum_lya_itot; // wavelength-integrated intensity [erg/cm^2/s]
 Real spectrum_lya_energy; // mean energy from spectrum [erg]
-std::vector<Real> spectrum_lya_wl; // lya wavelengths [cm]
-std::vector<Real> spectrum_lya_cdf; // lya CDF per wl bin
+std::vector<Real> spectrum_lya_wl; // wavelengths [cm]
+std::vector<Real> spectrum_lya_cdf; // CDF per wl bin
+
+bool flag_sample_euv;
+Real spectrum_euv_itot; // wavelength-integrated intensity [erg/cm^2/s]
+Real spectrum_euv_energy; // mean energy from spectrum [erg]
+std::vector<Real> spectrum_euv_wl; // wavelengths [cm]
+std::vector<Real> spectrum_euv_cdf; // CDF per wl bin
 
 // Flag for performance-saving random deviate sampling using Box-Muller method
 //  which generates two deviates at a time, used for stellar lyman alpha
@@ -167,6 +175,15 @@ void CoreSkipping(MonteCarloBlock *pmcb, Photon *pphot, PhotonPusher *ppusher, i
 void UpdateSourceTerms(MonteCarloBlock *pmcb, Photon *pphot,Real energy0, Real weight0,
                   Real k1p0, Real k2p0, Real k3p0, int ip);
 
+// user moments
+void AccelCore1(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s);
+void AccelCore2(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s);
+void AccelCore3(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s);
+bool IsCorePhot(MonteCarloBlock *pmcb, Photon *pphot, int ip);
+void AccelAbs1(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s);
+void AccelAbs2(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s);
+void AccelAbs3(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s);
+
 // Boundary Conditions
 void InflowInnerX1(MeshBlock *pmb, Coordinates *pco, AthenaArray<Real> &prim, FaceField &b,
     Real time, Real dt, int il, int iu, int jl, int ju, int kl, int ku, int ngh);
@@ -221,6 +238,7 @@ void Mesh::InitUserMeshData(ParameterInput *pin) {
   nbase = pin->GetOrAddReal("problem", "nbase", 1.0e10)/n_cgs; // base hydrogen nH density in cm^-3 at rin
   flag_init_neutral = pin->GetOrAddBoolean("problem", "init_neutral", false);
   flag_wind = pin->GetOrAddBoolean("problem", "wind", true);
+  flag_uniform = pin->GetOrAddBoolean("problem", "uniform", false);
 
   // Time evolution
   // Set a constant timestep (best for photoionization equilibrium convergence tests)
@@ -230,6 +248,7 @@ void Mesh::InitUserMeshData(ParameterInput *pin) {
   // Update ionization fraction
   flag_update_nh = pin->GetOrAddBoolean("problem", "update_nh", true);
   flag_zero_recomb = pin->GetOrAddBoolean("problem", "zero_recomb", false);
+  flag_cooling = pin->GetOrAddBoolean("problem", "cooling", true);
 
   // Boundary conditions
   flag_static_inner = pin->GetOrAddBoolean("problem", "static_inner", true);
@@ -422,6 +441,14 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin) {
   EnrollUserGetTemperature(GetIonizationTemperature);
   EnrollUserGetNumberDensity(GetNH);
 
+  AllocateUserMoments(6);
+  EnrollUserMoment(0, AccelCore1, "acore1");
+  EnrollUserMoment(1, AccelCore2, "acore2");
+  EnrollUserMoment(2, AccelCore3, "acore3");
+  EnrollUserMoment(3, AccelAbs1, "aabs1");
+  EnrollUserMoment(4, AccelAbs2, "aabs2");
+  EnrollUserMoment(5, AccelAbs3, "aabs3");
+
   flag_core_skipping = pin->GetOrAddBoolean("problem", "core_skip", false);
   if (flag_core_skipping) {
     // CoreSkipping compares the cell's comoving line optical depth against a threshold,
@@ -436,15 +463,26 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin) {
     EnrollUserWorkInMove(CoreSkipping);
   }
 
-  // sampling from an input stellar spectrum
+  // sampling from input stellar spectra
   flag_sample_lya = pin->GetOrAddBoolean("problem", "sample_lya", false);
   if (flag_sample_lya) {
     std::string input_spectrum = pin->GetString("problem", "lya_filename");
     ReadSpectrumToCDF(input_spectrum, spectrum_lya_wl, spectrum_lya_cdf, spectrum_lya_itot, spectrum_lya_energy);
     if (report_setup && (Globals::my_rank == 0)) {
-      std::cout << "Sampling from finite star:" << std::endl;
+      std::cout << "Sampling lya from finite star:" << std::endl;
       std::cout << "itot: " << spectrum_lya_itot << " [erg/cm^2/s]" << std::endl;
       std::cout << "emean: " << spectrum_lya_energy << " [erg], emean / linecenter: " << spectrum_lya_energy/MCConstants::h_cgs/MCConstants::nu_lya << std::endl;
+    }
+  }
+
+  flag_sample_euv = pin->GetOrAddBoolean("problem", "sample_euv", false);
+  if (flag_sample_euv) {
+    std::string input_spectrum = pin->GetString("problem", "euv_filename");
+    ReadSpectrumToCDF(input_spectrum, spectrum_euv_wl, spectrum_euv_cdf, spectrum_euv_itot, spectrum_euv_energy);
+    if (report_setup && (Globals::my_rank == 0)) {
+      std::cout << "Sampling euv from finite star:" << std::endl;
+      std::cout << "itot: " << spectrum_euv_itot << " [erg/cm^2/s]" << std::endl;
+      std::cout << "emean: " << spectrum_euv_energy << " [erg], emean / threshold: " << spectrum_euv_energy/MCConstants::energy_ly_edge << std::endl;
     }
   }
 
@@ -499,6 +537,10 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
 
   Real lambda = gm_planet / (rin * a2);
   Real rsonic = gm_planet / (2.0 * a2);
+  Real rhill  = sep * std::cbrt(gm_planet / 3. / gm_star);
+  if (Globals::my_rank == 0) {
+    printf("lambda=%g, rsonic/rp=%g, rhill/rp=%g\n", lambda, rsonic / rin, rhill / rin);
+  }
 
   Real gamma = peos->GetGamma();
   Real invgm1 = 1.0/(gamma - 1.0);
@@ -525,6 +567,7 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   if (flag_wind) {
     vbase = a * GetIsowindVelocity(2.0/lambda);
     mdot = 4.*PI * SQR(rin) * nbase * vbase;
+    //printf("found vbase = %g, mdot = %g\n", vbase * vel_cgs, mdot * SQR(l_cgs) * n_cgs * vel_cgs);
   }
 
   // density and pressure floors
@@ -551,6 +594,11 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
         }
         if (P <= pfloor) {
           P = pfloor;
+        }
+
+        if (flag_uniform) {
+          rho = nbase;
+          P = a2 * nbase / gamma;
         }
 
         if (flag_wind) {
@@ -1013,7 +1061,6 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
           if (flag_init_line_center) {
             pphot->ep[ip] = energy_lya;
           }
-          pphot->user[6][ip] = pphot->ep[ip];
 
           // add any extra Doppler shift from initialization
           pphot->ep[ip] *= e_shift;
@@ -1022,18 +1069,27 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
           // Photon is emitted via recombination - should have line center energy
           pphot->ep[ip] = energy_lya;
         }
+        pphot->user[6][ip] = pphot->ep[ip];
         break;
       }
 
       case IONIZING: {
-        Real nu_phot;
-        if (!flag_pow_law) {
-          nu_phot = numin + kb_cgs * chromo_temp / h_cgs * std::log(1./(1-pran->uniform()));
-        } else {
-          nu_phot = pow(pran->uniform() * (numaxpow - numinpow) + numinpow, nuexp);
-        }
-        pphot->ep[ip] = h_cgs * nu_phot;
+        if (flag_sample_euv) { // sample from input spectrum
+          Real rsample = pran->uniform();
+          Real wl = SampleSpectrumWavelength(spectrum_euv_wl, spectrum_euv_cdf, rsample);
 
+          pphot->ep[ip] = h_cgs * c_cgs / wl;
+          //printf("rsample=%g, wl=%g, e/e0=%g\n", rsample, wl, pphot->ep[ip]/MCConstants::energy_ly_edge);
+
+        } else { // blackbody or power-law models
+          Real nu_phot;
+          if (!flag_pow_law) {
+            nu_phot = numin + kb_cgs * chromo_temp / h_cgs * std::log(1./(1-pran->uniform()));
+          } else {
+            nu_phot = pow(pran->uniform() * (numaxpow - numinpow) + numinpow, nuexp);
+          }
+          pphot->ep[ip] = h_cgs * nu_phot;
+        }
         break;
       }
     } // end switch
@@ -1123,7 +1179,10 @@ void MonteCarloBlock::UserWorkAfterTransfer(int etype) {
 
         pmy_block->pscalars->s(0,k,j,i) = nh;
 
-        Real cool = ImpactCooling(tempo1e4K, nh, np);
+        Real cool = 0.;
+        if (flag_cooling) {
+          cool = ImpactCooling(tempo1e4K, nh, np);
+        }
         // Result should be in cgs units multiply vol*tint to offset normalization
         Real vol = pcoord->vol(k,j,i);
         sourceterms(MCRS0,k,j,i) -= cool * vol * tint;
@@ -1462,9 +1521,11 @@ Real HydrostaticAdiabaticDensity(Real r, Real th, Real ph, Real r0, Real a2, Rea
 
   // Correction for critical value
   Real critical = -prefac * (U0 - U);
+  //printf("hydrostatic adiabatic: r=%g, th=%g, ph=%g, U0=%g, U=%g, crit=%g\n", r, th, ph, U0, U, critical);
   if (critical >= 1.) {
     return 0.0;
   }
+
   return std::pow(1. - critical, invgm1);
 }
 
@@ -1561,12 +1622,22 @@ Real SurfaceEmissivityIonizing(MonteCarloBlock *pmcb, int k, int j, int i, int e
   // number of photons intercepted per time through cell
   Real ndot; // number per time
   if (flag_finite_star) {
-    Real nintens = ion_flux / PI * SQR(sep / rstar) / energy_euv; // number / area / time / solid angle
+    Real nintens; // number / area / time / solid angle
+    if (flag_sample_euv) {
+      nintens = spectrum_euv_itot / spectrum_euv_energy; // itot from integral over spectrum
+    } else {
+      nintens = ion_flux / PI * SQR(sep / rstar) / energy_euv; // number / area / time / solid angle
+    }
     Real area_omega = GetProjectedAreaOmegaFiniteStar(pmcb, k, j, i); // projected area on planet * solid angle on star
     ndot = nintens * area_omega;
 
   } else { // projections along coordinate directions
-    Real nflux0 = ion_flux / energy_euv; // number / area / time
+    Real nflux0; // number / area / time
+    if (flag_sample_euv) {
+      nflux0 = spectrum_euv_itot * PI * SQR(rstar / sep) / spectrum_euv_energy;
+    } else {
+      nflux0 = ion_flux / energy_euv; // number / area / time
+    }
     Real projected_area = GetProjectedArea(pmcb, k, j, i); // projected area on planet
     ndot = nflux0 * projected_area;
   }
@@ -1801,6 +1872,104 @@ Real ChooseAbsorptionOpacity(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
     //opac = ResonantScatteringOpacity(pmcb, pphot, ip);
   }
   return opac;
+}
+
+bool IsCorePhot(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
+  int i1 = pphot->i1p[ip];
+  int i2 = pphot->i2p[ip];
+  int i3 = pphot->i3p[ip];
+  Real kb_cgs = MCConstants::kb_cgs;
+  Real mp_cgs = MCConstants::mp_cgs;
+  Real c_cgs = MCConstants::c_cgs;
+  Real v_th = std::sqrt(kb_cgs/mp_cgs * pmcb->tgas(i3,i2,i1));
+  Real x_abs = std::abs(c_cgs/v_th * (pphot->ep[ip]/energy_lya - 1.0));
+  Real x_crit = 3.3; // core-wing boundary, see McClellan et al. 2022
+  return x_abs <= x_crit;
+}
+
+void AccelCore1(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s) {
+  if (IsCorePhot(pmcb, pphot, ip)) {
+    int i1 = pphot->i1p[ip];
+    int i2 = pphot->i2p[ip];
+    int i3 = pphot->i3p[ip];
+    const Real *nl = s.n;
+    Real abs_coef = pphot->acp[ip];
+    Real sct_coef = pphot->scp[ip];
+    const Real f1 = (sct_coef+abs_coef) * nl[0];
+    Real weight = pphot->wp[ip]*s.e*s.dl/MCConstants::c_cgs;
+    pmcb->moments_user(imom,i3,i2,i1) += weight * f1;
+  }
+}
+
+void AccelCore2(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s) {
+  if (IsCorePhot(pmcb, pphot, ip)) {
+    int i1 = pphot->i1p[ip];
+    int i2 = pphot->i2p[ip];
+    int i3 = pphot->i3p[ip];
+    const Real *nl = s.n;
+    Real abs_coef = pphot->acp[ip];
+    Real sct_coef = pphot->scp[ip];
+    const Real f2 = (sct_coef+abs_coef) * nl[1];
+    Real weight = pphot->wp[ip]*s.e*s.dl/MCConstants::c_cgs;
+    pmcb->moments_user(imom,i3,i2,i1) += weight * f2;
+  }
+}
+
+void AccelCore3(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s) {
+  if (IsCorePhot(pmcb, pphot, ip)) {
+    int i1 = pphot->i1p[ip];
+    int i2 = pphot->i2p[ip];
+    int i3 = pphot->i3p[ip];
+    const Real *nl = s.n;
+    Real abs_coef = pphot->acp[ip];
+    Real sct_coef = pphot->scp[ip];
+    const Real f3 = (sct_coef+abs_coef) * nl[2];
+    Real weight = pphot->wp[ip]*s.e*s.dl/MCConstants::c_cgs;
+    pmcb->moments_user(imom,i3,i2,i1) += weight * f3;
+  }
+}
+
+
+void AccelAbs1(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s) {
+  if (pphot->nscp[ip] == 0) {
+    int i1 = pphot->i1p[ip];
+    int i2 = pphot->i2p[ip];
+    int i3 = pphot->i3p[ip];
+    const Real *nl = s.n;
+    Real abs_coef = pphot->acp[ip];
+    Real sct_coef = pphot->scp[ip];
+    const Real f1 = (sct_coef+abs_coef) * nl[0];
+    Real weight = pphot->wp[ip]*s.e*s.dl/MCConstants::c_cgs;
+    pmcb->moments_user(imom,i3,i2,i1) += weight * f1;
+  }
+}
+
+void AccelAbs2(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s) {
+  if (pphot->nscp[ip] == 0) {
+    int i1 = pphot->i1p[ip];
+    int i2 = pphot->i2p[ip];
+    int i3 = pphot->i3p[ip];
+    const Real *nl = s.n;
+    Real abs_coef = pphot->acp[ip];
+    Real sct_coef = pphot->scp[ip];
+    const Real f2 = (sct_coef+abs_coef) * nl[1];
+    Real weight = pphot->wp[ip]*s.e*s.dl/MCConstants::c_cgs;
+    pmcb->moments_user(imom,i3,i2,i1) += weight * f2;
+  }
+}
+
+void AccelAbs3(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const PhotonFrameState &s) {
+  if (pphot->nscp[ip] == 0) {
+    int i1 = pphot->i1p[ip];
+    int i2 = pphot->i2p[ip];
+    int i3 = pphot->i3p[ip];
+    const Real *nl = s.n;
+    Real abs_coef = pphot->acp[ip];
+    Real sct_coef = pphot->scp[ip];
+    const Real f3 = (sct_coef+abs_coef) * nl[2];
+    Real weight = pphot->wp[ip]*s.e*s.dl/MCConstants::c_cgs;
+    pmcb->moments_user(imom,i3,i2,i1) += weight * f3;
+  }
 }
 
 
@@ -2153,8 +2322,13 @@ void StaticInflowInnerX1(MeshBlock *pmb, Coordinates *pco, AthenaArray<Real> &pr
         Real phi = pco->x3v(k);
         //Real hydrostatic_profile = HydrostaticIsothermalDensity(r, th, ph, rin, a2, flag_tidal_gravity+1);
         Real hydrostatic_profile = HydrostaticAdiabaticDensity(rad, the, phi, rin, a2, invgm1, flag_tidal_gravity+1);
+        if (hydrostatic_profile <= dfloor) {
+          printf("[WARNING] StaticInflowInnerX1: hydrostatic adiabatic profile is zero at interior; reduce planet radius.\n");
+          hydrostatic_profile = dfloor / nbase;
+        }
         Real rho = nbase * hydrostatic_profile;
         Real P = a2 * nbase / gamma * std::pow(hydrostatic_profile, gamma);
+        //printf("boundary condition: r=%g, th=%g, ph=%g, rho=%g, P=%g\n", rad, the, phi, rho, P);
 
         // fix initial density and pressure
         prim(IDN,k,j,il-i) = rho;
@@ -2346,7 +2520,10 @@ void MeshBlock::UserWorkInLoop() {
         pscalars->s(0,k,j,i) = nh;
         pscalars->r(0,k,j,i) = nh / rho;
 
-        Real cool = ImpactCooling(tempo1e4K, nh, np);
+        Real cool = 0.;
+        if (flag_cooling) {
+          cool = ImpactCooling(tempo1e4K, nh, np);
+        }
         user_out_var(5,k,j,i) += cool;
         if (pmcb->coupled) {
           const Real de = dt * edot_cgs_inv * cool;
