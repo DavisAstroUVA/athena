@@ -1113,11 +1113,10 @@ void MonteCarloBlock::CoupleMonteCarloToFluid(Real dt) {
             rf2 += srcrate(t,MCRF2,k,j,i);
             rf3 += srcrate(t,MCRF3,k,j,i);
           }
-          const Real rho = pmb->phydro->u(IDN,k,j,i);
           pmb->phydro->u(IEN,k,j,i) += dt * edot_cgs_inv * rs0;
-          pmb->phydro->u(IM1,k,j,i) += dt * pdot_cgs_inv * rf1 * rho;
-          pmb->phydro->u(IM2,k,j,i) += dt * pdot_cgs_inv * rf2 * rho;
-          pmb->phydro->u(IM3,k,j,i) += dt * pdot_cgs_inv * rf3 * rho;
+          pmb->phydro->u(IM1,k,j,i) += dt * pdot_cgs_inv * rf1;
+          pmb->phydro->u(IM2,k,j,i) += dt * pdot_cgs_inv * rf2;
+          pmb->phydro->u(IM3,k,j,i) += dt * pdot_cgs_inv * rf3;
         }
       }
     }
@@ -1131,12 +1130,9 @@ void MonteCarloBlock::CoupleMonteCarloToFluid(Real dt) {
 #pragma omp simd
         for (int i=pmb->is; i<=pmb->ie; ++i) {
           pmb->phydro->u(IEN,k,j,i) += dt * edot_cgs_inv * sourceterms(MCRS0,k,j,i);
-          pmb->phydro->u(IM1,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF1,k,j,i)
-                                          * pmb->phydro->u(IDN,k,j,i);
-          pmb->phydro->u(IM2,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF2,k,j,i)
-                                          * pmb->phydro->u(IDN,k,j,i);
-          pmb->phydro->u(IM3,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF3,k,j,i)
-                                          * pmb->phydro->u(IDN,k,j,i);
+          pmb->phydro->u(IM1,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF1,k,j,i);
+          pmb->phydro->u(IM2,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF2,k,j,i);
+          pmb->phydro->u(IM3,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF3,k,j,i);
         }
       }
   }
