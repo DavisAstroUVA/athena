@@ -1412,14 +1412,11 @@ void MonteCarloBlock::UpdateMoments(Photon *pphot, Real dl, int ip) {
     force_pend_sum_[2] += f3;
 
     if (pmy_mc->absorption_method[pphot->type[ip]] == ABSTAU) {
-        Real threshold = 3.28808816e+15 * MCConstants::h_cgs;
-        // Update soucterms for ionizing radiation
-        if (pphot->ep[ip] > threshold) {
-          Real weight = pphot->wp[ip] * dl * abs_coef;
-          Real heat = weight * (pphot->ep[ip] - threshold);
-          sourceterms(MCRS0,i3,i2,i1) += heat;
-          sourceterms(MCNABS,i3,i2,i1) += weight;
-        }
+      // Track-length estimators of the absorption along the step: the photons absorbed
+      // and the energy they carry.
+      const Real nabs = pphot->wp[ip] * dl * abs_coef;
+      sourceterms(MCRS0,i3,i2,i1) += nabs * pphot->ep[ip];
+      sourceterms(MCNABS,i3,i2,i1) += nabs;
     }
   }
 
@@ -1733,11 +1730,16 @@ void MonteCarloBlock::UpdateSourceTerms(Photon *pphot, Real energy0,
                                         Real weight0, Real k1p0,
                                         Real k2p0, Real k3p0, int ip) {
 
+  // the user function handles the sample itself (true) or leaves it to the default
+  // update below (false), so a generator can treat one type and not another
   if (pmy_mc->UserSourcetermFunc != nullptr) {
-    pmy_mc->UserSourcetermFunc(this,pphot,energy0,weight0,
-                              k1p0,k2p0,k3p0,ip);
-    return; // SWD: should give option to still do standard updates?
+    if (pmy_mc->UserSourcetermFunc(this,pphot,energy0,weight0,
+                                  k1p0,k2p0,k3p0,ip)) return;
   }
+
+  // A newly emitted sample (energy0 = 0) is charged to its cell as cooling and recoil,
+  // which is the gas radiating; a sample born on a boundary face is external.
+  if (energy0 == 0. && pmy_mc->emission_geometry[pphot->type[ip]] == EMISAREA) return;
 
   // Updates
   Real c_cgs = 2.99792458e10;
@@ -1746,10 +1748,9 @@ void MonteCarloBlock::UpdateSourceTerms(Photon *pphot, Real energy0,
   Real k3 = pphot->k3p[ip];
 
   // Normalize k vector if using general pusher in spherical polar coords.
-  // Keyed on the metric rather than on the topology: r and r sin(theta) are the flat
-  // orthonormalization factors, exact only for the spherical_polar metric.  Kerr-Schild
-  // shares the topology but not the scale factors, so it is deliberately excluded here;
-  // doing it properly means going through pcoord->InverseTetrad as UpdateMoments does.
+  // Keyed on the metric rather than on the topology.  
+  // SWD: Kerr-Schild shares the topology but not the scale factors, so it is excluded.
+  // Doing it properly means going through pcoord->InverseTetrad as UpdateMoments does.
   if ((coord_system == MCCOORD_SPHERICAL_POLAR) && (pphot->general_pusher_flag)) {
     k2 *= pphot->x1p[ip];
     k3 *= pphot->x1p[ip] * sin(pphot->x2p[ip]);
@@ -1804,6 +1805,10 @@ void MonteCarloBlock::UpdateSourceTerms(Photon *pphot, Real energy0,
     sourceterms(MCRS1,k,j,i) -= dp1p;
     sourceterms(MCRS2,k,j,i) -= dp2p;
     sourceterms(MCRS3,k,j,i) -= dp3p;
+    // the tau method counts absorption along the step in UpdateMoments, and a newly
+    // emitted sample (energy0 = 0) does not contribute
+    if (energy0 > 0. && pmy_mc->absorption_method[pphot->type[ip]] != ABSTAU)
+      sourceterms(MCNABS,k,j,i) += weight0 - pphot->wp[ip];
   }
 
 }

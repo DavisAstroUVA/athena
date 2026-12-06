@@ -36,6 +36,9 @@ namespace {
                   const PhotonFrameState &s);
   void AverageEnergy(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom,
                   const PhotonFrameState &s);
+  // constant absorption opacity (cm^2/g) for the coupling test, <problem> kappa_abs
+  Real kappa_abs;
+  Real ConstantAbsorptionOpacity(MonteCarloBlock *pmcb, Photon *pphot, int ip);
 }
 
 
@@ -291,9 +294,18 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin){
   AllocateUserMoments(2);
   EnrollUserMoment(0, JMeanOpacity, "kapJ");
   EnrollUserMoment(1, AverageEnergy, "eave");
+  // A grey absorber with absorption = user: the opacity is kappa_abs times the cgs
+  // density; the module's own source-term update deposits what the photons lose
+  // (tst/montecarlo/coupling).
+  kappa_abs = pin->GetOrAddReal("problem", "kappa_abs", 0.);
+  if (kappa_abs > 0.) EnrollUserOpacityFunction(ConstantAbsorptionOpacity, true);
 }
 
 namespace {
+Real ConstantAbsorptionOpacity(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
+  return kappa_abs * pmcb->rho(pphot->i3p[ip], pphot->i2p[ip], pphot->i1p[ip]);
+}
+
 Real DensityProfile(Real x, Real xl, Real xh, Real taul, Real tauh, Real kap) {
 
   Real l0 = (xh-xl) / log(tauh/taul);

@@ -164,7 +164,8 @@ typedef void (*GetZonePos_t)(Photon *phot, MCRandom *pran, MCCoord *pco, int ip)
 //! should come from the PhotonFrameState, including the path length.
 typedef void (*UserMomentFunc_t)(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom,
                                  const PhotonFrameState &s);
-typedef void (*UserSourcetermFunc_t)(MonteCarloBlock *pmcb, Photon *pphot,
+// returns true when it handled the sample; false hands it to the default update
+typedef bool (*UserSourcetermFunc_t)(MonteCarloBlock *pmcb, Photon *pphot,
                                     Real energy0, Real weight0, Real k1p0,
                                     Real k2p0, Real k3p0, int ip);
 //--------------------- prototypes for opacity.cpp functions -----------------------------
