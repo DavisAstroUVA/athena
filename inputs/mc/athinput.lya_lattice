@@ -1,7 +1,7 @@
 <comment>
 problem   =  Lyman alpha escape from uniform isothermal sphere
 reference =
-configure = --prob=mc_sphere_lya -mc
+configure = --prob=mc_lya_lattice -mc
 
 <job>
 problem_id = sphlya   # problem ID: basename of output filenames

@@ -3,7 +3,7 @@
 // Copyright(C) 2014 James M. Stone <jmstone@princeton.edu> and other code contributors
 // Licensed under the 3-clause BSD License, see LICENSE file for details
 //========================================================================================
-//! \file mc_sphere_lya.cpp
+//! \file mc_lya_lattice.cpp
 //! \brief Monte Carlo through a uniform isothermal medium of neutral hydrogen with Lyman
 //!        alpha scattering: a point source at the origin and an escape surface at
 //!        <problem> radius.  The medium is the cells whose centres lie inside the radius

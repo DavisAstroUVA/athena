@@ -1,7 +1,7 @@
 #! /usr/bin/env python
 """
 The frequency lattice of discrete diffusion (<ddmc> line = lya, phase R1 of
-compton_ddmc_plan.md) on the uniform Lyman alpha medium of mc_sphere_lya: a slab (the
+compton_ddmc_plan.md) on the uniform Lyman alpha medium of mc_lya_lattice: a slab (the
 mesh one cell wide in two periodic directions, escape in the third, the escape sphere
 pushed past the mesh) and a sphere (the cells of a cube whose centres lie inside the
 escape surface, the exact solution taken at the radius of their volume),
@@ -48,16 +48,37 @@ a point source at the centre at line centre.  Four checks:
             one, and the rms of the per-cell pulls (the difference over the combined
             RadforceF_err) below --gate-pull; the per-cell force against -dE/dx/3 of
             each run's own energy density is reported
+  coreforce the same moments in the hot Jupiter's regime, the core node alone carrying
+            the transport: the slab at --tau-coreforce (1.2e4) and --temp-core with
+            --nz-coreforce (32) cells, a cell depth of 375 at which the core node ends
+            at 2.2 Doppler widths (the production run's mean edge is 2.22), the core bin
+            --core-coreforce (3.3) and wing bins of --dx-coreforce (1) as in production,
+            so that no wing bin is a node; the lattice against the analog, each side as
+            --nrun-coreforce independent runs of different seeds whose scatter gives
+            the energy density its error (the generator's point source emits once, so
+            nout cannot split a run), ten times the photons of the force check.  The
+            gates of the force check, plus the regime (every cell a diffusion cell with
+            a partial core and no wing node) and momentum conservation: the lattice
+            force integrated between the centres of the cell next to the source and the
+            cell next to the edge of each half against (E_a - E_b)/3 of the analog
+            energy density, which is measured far better than the analog force (a sum
+            of positive path lengths against the residual of a cancelling sum over the
+            core scatterings), within --gate-analog sigma; the lattice force per cell
+            against -dE/dx/3 of the analog and the energy density are reported.  A
+            whole-core slab (--core-coreforce 2.5 at the same depth) is the other
+            regime; a wing bin that is a node inside the Doppler-dominated part of the
+            profile (--dx-coreforce 0.59 there) is a poor node, its bin-mean extinction
+            letting the photons at its inner edge stream, and halved the energy density
 
 The bins: --dxf and --xmaxf give the wing bin width and the grid's extent in units of
 (a tau0)^(1/3) (defaults 0.21, the matching line at nz = 32, and 2.5); the core bin
 half-width is --core (3.3).  The gas temperature --temp (1e4 K) sets a; tau0 follows
 from a tau0.
 
-    python sphere_lya.py --path /path/to/athena --workdir DIR [--checks slab sphere analog scan]
+    python lya_lattice.py --path /path/to/athena --workdir DIR [--checks slab sphere analog scan]
                          [--nz 32 --nx 32 --nphot 4000 --mcranks 8] [--plot]
 
-needs: python configure.py --prob=mc_sphere_lya -mc -mpi && make (-hdf5 for the force check)
+needs: python configure.py --prob=mc_lya_lattice -mc -mpi && make (-hdf5 for the force check)
 """
 import argparse
 import glob
@@ -404,26 +425,44 @@ def check_exact(args, geometry, atau, nz, dxf, label, iseed, nphot=None):
                                  cpu=rep.get('cpu', 0.), dwells=rep.get('dwells', 0))
 
 
-def load_moments(workdir, name):
+def load_moments(runs):
     """the cell-centred profiles along x1 of the slab's mclab and mcsrc outputs: x1v,
-    the energy density E, the flux F1, the flux force f1 and its error, as float64"""
+    the energy density E, the flux F1, the flux force f1 and its error, as float64,
+    averaged over runs, a list of (workdir, name) of independent runs of one deck; with
+    more than one, Eerr and Ferr are the scatter between the runs over sqrt(nrun), ferr
+    combines the runs' errors in quadrature as average_moments.py does, and ferr_emp
+    is the force's scatter"""
     import h5py
     prof = {}
     for out, dataset, keys in ((2, 'mclab', {'E': 'Ermc', 'F': 'Frmc1'}),
                                (3, 'mcsrc', {'f': 'RadforceF1', 'ferr': 'RadforceF_err1'})):
-        path = os.path.join(workdir, f'{name}.out{out}.00000.athdf')
-        if not os.path.exists(path):
-            sys.exit(f"{path} is missing: the force check needs a binary built with -hdf5")
-        with h5py.File(path, 'r') as fh:
-            names = [v.decode() for v in fh.attrs['VariableNames']]
-            order = np.argsort(fh['LogicalLocations'][:, 0])
-            data = fh[dataset]
-            for key, var in keys.items():
-                iv = names.index(var)
-                prof[key] = np.concatenate([np.asarray(data[iv, b, 0, 0, :], dtype=np.float64)
+        paths = [os.path.join(workdir, f'{name}.out{out}.00000.athdf') for workdir, name in runs]
+        for path in paths:
+            if not os.path.exists(path):
+                sys.exit(f"{path} is missing: the force checks need a binary built with -hdf5")
+        per = {key: [] for key in keys}
+        for path in paths:
+            with h5py.File(path, 'r') as fh:
+                names = [v.decode() for v in fh.attrs['VariableNames']]
+                order = np.argsort(fh['LogicalLocations'][:, 0])
+                data = fh[dataset]
+                for key, var in keys.items():
+                    iv = names.index(var)
+                    per[key].append(np.concatenate(
+                        [np.asarray(data[iv, b, 0, 0, :], dtype=np.float64) for b in order]))
+                prof['x'] = np.concatenate([np.asarray(fh['x1v'][b], dtype=np.float64)
                                             for b in order])
-            prof['x'] = np.concatenate([np.asarray(fh['x1v'][b], dtype=np.float64)
-                                        for b in order])
+        nrun = len(paths)
+        prof['nrun'] = nrun
+        for key in keys:
+            arr = np.array(per[key])
+            if key == 'ferr':
+                prof[key] = np.sqrt(np.sum(arr**2, axis=0))/nrun
+            else:
+                prof[key] = arr.mean(axis=0)
+                scatter = (arr.std(axis=0, ddof=1)/np.sqrt(nrun) if nrun > 1
+                           else np.zeros(arr.shape[1]))
+                prof[{'E': 'Eerr', 'F': 'Ferr', 'f': 'ferr_emp'}[key]] = scatter
     return prof
 
 
@@ -482,6 +521,62 @@ def check_force(args, lat, ana, scale):
     return ok
 
 
+def check_closure(args, lat, ana, scale):
+    """momentum conservation in the static slab: the force integrated between two cell
+    centres equals the difference of the zz pressure, E/3 in the diffusive interior.
+    The lattice force (scaled by scale), integrated from the cell next to the source to
+    the cell next to the edge of each half, against (E_a - E_b)/3 of the analog energy
+    density, whose error is the scatter between the intervals; the per-cell lattice
+    force against -dE/dx/3 of the analog is reported.  Returns ok"""
+    x = ana['x']
+    w = x[1] - x[0]
+    isrc = int(np.argmin(np.abs(x)))
+    ok = True
+    for label, sgn in (('x<0', -1.), ('x>0', 1.)):
+        idx = np.where(sgn*x > 0.)[0]
+        idx = idx[np.argsort(np.abs(x[idx]))][:-1]   # by distance from the source, no edge
+        if idx.size < 2:
+            print(f"  closure {label}: fewer than two interior cells, skipped")
+            continue
+        a, b = idx[0], idx[-1]
+        wt = np.ones(idx.size)
+        wt[[0, -1]] = 0.5   # between the two centres
+        target = (ana['E'][a] - ana['E'][b])/3.
+        terr = np.sqrt(ana['Eerr'][a]**2 + ana['Eerr'][b]**2)/3.
+        rec = {}
+        for name, prof, sc in (('lattice', lat, scale), ('analog', ana, 1.)):
+            val = sgn*w*np.sum(wt*sc*prof['f'][idx])
+            err = w*np.sqrt(np.sum((wt*sc*prof['ferr'][idx])**2))
+            rec[name] = (val, err)
+        (fl, el), (fa, ea) = rec['lattice'], rec['analog']
+        sig = np.sqrt(el**2 + terr**2)
+        pull = (fl - target)/sig if sig > 0. else np.inf
+        ok_half = abs(pull) <= args.gate_analog
+        ok &= ok_half
+        print(f"  closure {label}: (E_a - E_b)/3 of the analog {target:.4e} +- {terr:.1e}; "
+              f"lattice force integrated {fl:.4e} +- {el:.1e}, ratio {fl/target:.4f}, "
+              f"pull {pull:+.2f} (gate {args.gate_analog}); the analog force integrated "
+              f"{fa:.4e} +- {ea:.1e}, ratio {fa/target:.4f}  {'ok' if ok_half else 'OFF'}")
+    # the lattice force per cell against the centred gradient of the analog E, over
+    # the cells whose stencil touches neither the source cell nor an edge
+    grad = np.full(x.size, np.nan)
+    gerr = np.full(x.size, np.nan)
+    inner = np.arange(2, x.size - 2)
+    inner = inner[np.abs(inner - isrc) > 1]
+    grad[inner] = -(ana['E'][inner + 1] - ana['E'][inner - 1])/(2.*w)/3.
+    gerr[inner] = np.sqrt(ana['Eerr'][inner + 1]**2 + ana['Eerr'][inner - 1]**2)/(2.*w)/3.
+    sig = np.sqrt((scale*lat['ferr'][inner])**2 + gerr[inner]**2)
+    pulls = (scale*lat['f'][inner] - grad[inner])/sig
+    ratio = np.sum(scale*lat['f'][inner]*np.sign(x[inner]))/np.sum(grad[inner]*np.sign(x[inner]))
+    print(f"  per cell, lattice force against -dE/dx/3 of the analog over {inner.size} cells: "
+          f"ratio of the sums {ratio:.4f}, pulls mean {pulls.mean():+.3f}, rms "
+          f"{np.sqrt(np.mean(pulls**2)):.3f} (reported)")
+    e_ratio = scale*lat['E'].sum()/ana['E'].sum()
+    e_err = np.sqrt(np.sum(ana['Eerr']**2))/ana['E'].sum()
+    print(f"  energy density lattice/analog over the slab: {e_ratio:.4f} (analog +- {e_err:.4f})")
+    return ok
+
+
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -494,7 +589,7 @@ def parse_args(argv=None):
     ap.add_argument('--checks', nargs='+',
                     default=['slab', 'sphere', 'analog', 'scan', 'moving'],
                     choices=['slab', 'sphere', 'rsphere', 'analog', 'scan', 'moving',
-                             'coreedge', 'force'])
+                             'coreedge', 'force', 'coreforce'])
     ap.add_argument('--ntheta', type=int, default=8,
                     help='theta and phi cells of the spherical-polar sphere')
     ap.add_argument('--geometry-moving', default='sphere', choices=['sphere', 'rsphere'],
@@ -527,6 +622,20 @@ def parse_args(argv=None):
     ap.add_argument('--nphot-force', type=int, default=10000,
                     help='analog photons of the force check')
     ap.add_argument('--nphot-force-lattice', type=int, default=100000)
+    ap.add_argument('--tau-coreforce', type=float, default=1.2e4,
+                    help='line-centre depth of the core force slab')
+    ap.add_argument('--nz-coreforce', type=int, default=32,
+                    help='cells across the core force slab')
+    ap.add_argument('--core-coreforce', type=float, default=3.3,
+                    help='core bin half-width of the core force slab')
+    ap.add_argument('--dx-coreforce', type=float, default=1.,
+                    help='wing bin width of the core force slab, Doppler widths')
+    ap.add_argument('--nphot-coreforce', type=int, default=200000,
+                    help='analog photons of the core force check, all runs')
+    ap.add_argument('--nphot-coreforce-lattice', type=int, default=1000000)
+    ap.add_argument('--nrun-coreforce', type=int, default=4,
+                    help='independent runs of each side; their scatter is the energy '
+                         'density error')
     ap.add_argument('--gate-flux', type=float, default=0.02,
                     help='flatness of the lattice flux within each half of the slab')
     ap.add_argument('--gate-pull', type=float, default=2.,
@@ -679,10 +788,68 @@ def main(args):
                   + (f"; {rep.get('cells', 0)} diffusion cells, {rep.get('partial', 0)} with "
                      f"the edge inside the core (mean edge {rep.get('edge', 0.):.2f})"
                      if ddmc else ''))
-            profs[ddmc] = load_moments(wd, name)
+            profs[ddmc] = load_moments([(wd, name)])
         ok = check_force(args, profs[True], profs[False],
                          args.nphot_force/args.nphot_force_lattice)
         results['force'] = ok
+
+    if 'coreforce' in args.checks:
+        temp = args.temp_core
+        tau0 = args.tau_coreforce
+        nz = args.nz_coreforce
+        core = args.core_coreforce
+        nrun = args.nrun_coreforce
+        atau = voigt_a(temp)*tau0
+        dx = args.dx_coreforce
+        xmax = max(args.xmaxf*atau**(1./3.), core + 4.*dx)
+        print(f"coreforce: the slab at tau0 {tau0:g}, {temp:g} K (a tau0 {atau:.3g}), {nz} "
+              f"cells (depth {tau0/nz:.0f}, core edge {np.sqrt(max(np.log(tau0/nz/args.ddmc_tau), 0.)):.2f}) "
+              f"with the core bin |x| < {core:g} and wing bins of {dx:g}, shifted by half a "
+              f"cell, the lattice's moments against the analog run's, "
+              f"{args.nphot_coreforce_lattice} and {args.nphot_coreforce} photons in {nrun} "
+              f"runs each")
+        profs = {}
+        counts = {}
+        ok = True
+        for ddmc, nphot in ((False, args.nphot_coreforce), (True, args.nphot_coreforce_lattice)):
+            counts[ddmc] = max(nphot//nrun, 1)
+            runs = []
+            wall, nscat, dwells = 0., 0., 0
+            for k in range(nrun):
+                name = f'coreforce{tau0:.0e}_{"lattice" if ddmc else "analog"}{nz}_r{k}'
+                wd = os.path.join(args.workdir, name)
+                os.makedirs(wd, exist_ok=True)
+                deck = os.path.join(wd, f'athinput.{name}')
+                write_deck(deck, name, 'slab', temp, tau0, counts[ddmc],
+                           args.iseed + 50 + 10*k + int(ddmc), ddmc, dx, xmax, core, nz=nz,
+                           mcranks=args.mcranks, ddmc_tau=args.ddmc_tau, shift=True,
+                           moments=True)
+                _, rep = run(args, wd, deck, name, args.mcranks)
+                runs.append((wd, name))
+                wall += rep.get('wall', 0)
+                nscat += rep.get('nscat', 0)/nrun
+                dwells += rep.get('dwells', 0)
+            side = 'lattice' if ddmc else 'analog'
+            print(f"  {side:8s}: {nrun} runs of {counts[ddmc]} photons, {nscat:.3g} "
+                  f"scatterings/photon, wall {wall:.0f} s"
+                  + (f"; {rep.get('cells', 0)} diffusion cells, {rep.get('partial', 0)} with "
+                     f"the edge inside the core (mean edge {rep.get('edge', 0.):.2f}), node "
+                     f"band to |x| = {band_edge(rep, dx, core):.1f}, {dwells} dwells"
+                     if ddmc else ''))
+            if ddmc:
+                # the regime: every cell a diffusion cell whose node is part of the core
+                # bin, and no wing node
+                ok_regime = (rep.get('cells', 0) == nz and rep.get('partial', 0) == nz
+                             and band_edge(rep, dx, core) <= core)
+                ok &= ok_regime
+                print(f"  regime: {rep.get('cells', 0)} of {nz} cells on the lattice, "
+                      f"{rep.get('partial', 0)} with a partial core, the band ending at "
+                      f"{band_edge(rep, dx, core):.1f}  {'ok' if ok_regime else 'OFF'}")
+            profs[ddmc] = load_moments(runs)
+        scale = counts[False]/counts[True]
+        ok &= check_force(args, profs[True], profs[False], scale)
+        ok &= check_closure(args, profs[True], profs[False], scale)
+        results['coreforce'] = ok
 
     if 'moving' in args.checks:
         temp = args.temp_moving

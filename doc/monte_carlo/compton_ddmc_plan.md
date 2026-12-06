@@ -553,7 +553,7 @@ the node band ends on the peak; `freq_interface_toy.py` is the one-dimensional c
 that chose the pair); a virtual bin beyond each end of the grid; a frequency hop draws
 the energy in the new bin; `nscp` saturates; the analog sampler's `u_0` follows
 Laursen et al. 2009 (the old 0.96 x cost 94 percent of a run).  Tests
-(`tst/montecarlo/sphere_lya/sphere_lya.py`, 4000 photons, 32 cells, dx on the
+(`tst/montecarlo/lya_lattice/lya_lattice.py`, 4000 photons, 32 cells, dx on the
 matching line): slab against Neufeld and sphere against Dijkstra at a tau_0 = 1e5 to
 1e7, medians within 0.1 bin and Kolmogorov distances 0.016 to 0.027 (scale 0.016);
 against the analog kernel on the slab at tau_0 = 1e6 and 10 K with the band edge at
@@ -561,7 +561,7 @@ against the analog kernel on the slab at tau_0 = 1e6 and 10 K with the band edge
 times cheaper; the resolution scan converging, with the finding that the node band
 narrows as cells shrink (x_edge ~ tau_cell^1/2) and the cost returns once the band
 ends inside the peak (31000 analog scatterings per photon at 64 cells).  The pulse
-test of Smith et al. section 5 is not run (static runs only).  `mc_sphere_lya`'s
+test of Smith et al. section 5 is not run (static runs only).  `mc_lya_lattice`'s
 medium is the cells whose centres lie inside the radius, the rest at 1e-20 of the
 density with the deck's floors below it (the default `dfloor`, 3.5e-18 cgs, made the
 empty cells diffusion cells).
@@ -581,7 +581,7 @@ adiabatic shift, since a core scattering redraws the frequency and erases it (wi
 shift the lattice was 8 percent redder than analog at one Doppler width; without, 4).
 `MRWResonanceAcceleration`, its escape-time sampler and `UpdateMomentsAcceleration`
 removed; `<randomwalk> enable` with `scattering = resonance` refused.  Tests
-(`sphere_lya.py --checks moving`, the sphere at tau_0 = 1e6 and 10 K, 4000 photons,
+(`lya_lattice.py --checks moving`, the sphere at tau_0 = 1e6 and 10 K, 4000 photons,
 lattice at 16 and 32 cells against analog): a uniform flow (frame bookkeeping, no
 drift) agrees to 1.2 scales; the homologous expansion at 3 and 10 Doppler widths to
 0.9 to 1.5 scales in the spectrum, at 1 Doppler width to 2.0 to 2.6 with the red
@@ -605,7 +605,7 @@ within the analog scatter and the speedup recorded; the wiki page updated.
 
 Status (2026-10-31): done; the record is the guide's Section "What R3 built".  The
 phase was mostly the lattice in spherical polar coordinates, which the hot Jupiter
-needs and which no test had exercised: `sphere_lya.py --checks rsphere` (a second
+needs and which no test had exercised: `lya_lattice.py --checks rsphere` (a second
 build, `--path-spherical`) found a polar-axis defect (`DDMCPoleFace`), the overflow of
 the scattering column past `INT_MAX` (now saturating), and the leakage rates in the box
 form, wrong for a curved cell (`DDMCFaceFactors`); with them the spherical sphere
@@ -639,7 +639,7 @@ scatterings, 157 of the 157 wall seconds of the cycle; 96 percent of the photons
 never scatter).  The deep photon sits in the Doppler core of a cell that is thick
 at $|x| < 2.7$ and thin outside, and the single global core bin cannot hold it.
 
-Design (the toy is `tst/montecarlo/sphere_lya/core_edge_toy.py`, kinetic core visits
+Design (the toy is `tst/montecarlo/lya_lattice/core_edge_toy.py`, kinetic core visits
 against a hybrid walk, frequency only):
 
 - Each cell gets its own core edge $x_c$ (`ddmc_line_xc`, reference Doppler units):
@@ -685,7 +685,7 @@ against a hybrid walk, frequency only):
 Tests and gates: `core_edge_toy.py` (the visit lengths and exit law, and the hybrid
 walk's scatterings and visits to reach $|x| \ge X$ against the kinetic walk, within
 the sampling scale for the quantile exit and the measured failure of the Rayleigh
-rule); the sphere_lya checks unchanged (slab, sphere, rsphere, analog, moving);
+rule); the lya_lattice checks unchanged (slab, sphere, rsphere, analog, moving);
 a new `coreedge` check, the slab at $\tau_0$ of $10^4$ and $10^5$ against its analog run
 at 8 and 32 cells, where every cell has a partial edge; the production deck's Lyman
 alpha type against its analog run (spectrum, transmission, the scattering
@@ -709,7 +709,7 @@ no power on it: its 20 000-photon lattice and analog runs agree in every lattice
 (11 524 cells with a force; pulls mean 0.00, rms 0.67) but the force there is noise in
 both, the net flux through the deep atmosphere being the 90 photons in 20 000 that reach
 the inner boundary.  The slab of `coreedge` is where every photon crosses the lattice
-(`$TMPDIR/force_slab`, `mcsrc` and `mclab` outputs, an HDF5 build of `mc_sphere_lya`;
+(`$TMPDIR/force_slab`, `mcsrc` and `mclab` outputs, an HDF5 build of `mc_lya_lattice`;
 `scratchpad/force/cmp_slab.py`).  Two things came out of it.  (1) With the source on a
 cell face, as the test's mesh puts it, the lattice moves the source half a cell: a
 converting photon is placed at the cell's centre, so the lattice's source sits at the
@@ -735,7 +735,7 @@ the outermost cell 2.6 sigma high (a boundary-cell effect, as the cube's), the e
 density 1.00 to 1.07 of the analog's across the slab and 1.12 in the edge cells.  The
 change touches the moments only (no random number is drawn), so the list-based tests
 are unaffected; the grey moment comparisons of D1 (the atmosphere's flux) were not
-rerun.  The gate is `sphere_lya.py --checks force` (needs an `-hdf5` build): the slab at
+rerun.  The gate is `lya_lattice.py --checks force` (needs an `-hdf5` build): the slab at
 `--tau-force` (1e4) shifted by half a cell, the lattice at 100 000 photons against the
 analog run at 10 000, from the `mclab` and `mcsrc` outputs; the lattice's flux flat
 within each half to `--gate-flux` (0.02; it is exactly flat by construction once the
