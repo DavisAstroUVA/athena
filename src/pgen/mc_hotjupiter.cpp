@@ -1144,15 +1144,13 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
 void MonteCarloBlock::UserWorkAfterTransfer(int etype) {
   // The module deposits the whole energy of an absorbed ionizing photon (at the
   // interaction under weight and prob, along the step under tau) and counts the
-  // absorptions in MCNABS. Here we subtract back the energy below the ionization
-  // threshold. 
-  {
-    const bool ionizing = (etype == ion_str);
+  // absorptions in MCNABS. Here we subtrac the energy below the ionization
+  // threshold.
+  if (etype == ion_str) {
     for (int k=ks; k<=ke; ++k) {
       for (int j=js; j<=je; ++j) {
         for (int i=is; i<=ie; ++i) {
-          if (ionizing)
-            sourceterms(MCRS0,k,j,i) -= MCConstants::energy_ly_edge * sourceterms(MCNABS,k,j,i);
+          sourceterms(MCRS0,k,j,i) -= MCConstants::energy_ly_edge * sourceterms(MCNABS,k,j,i);
         }
       }
     }
