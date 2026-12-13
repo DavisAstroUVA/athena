@@ -1009,14 +1009,6 @@ public:
   void ComputeFreeFreePrefactor();
   void SetNormalObserver();
   void ComputeTransformations();
-  void TransformToComoving(Photon *pphot, int ips, int ipe);
-  void TransformToCoordinate(Photon *pphot, int ips, int ipe);
-  Real FrequencyShiftComoving(Photon *pphot, int ips);
-  // The same, given the metric pair at the photon; in general relativity this is the
-  // body and the first overload evaluates the pair, outside it the pair is not needed
-  // and the first overload is called.
-  Real FrequencyShiftComoving(Photon *pphot, int ip, const Real gcov[4][4],
-                              const Real gcon[4][4]);
   void UserWorkAfterTransfer(int etype);
 
 private:

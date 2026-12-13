@@ -920,7 +920,7 @@ void MonteCarloBlock::TransferPhotonsOnBlock(int etype) {
         for (int ip = nold; ip < pphot->nphot; ip++)
           ScatteringStokesToCoherency(this, pphot, ip);
       }
-      TransformToCoordinate(pphot,nold,pphot->nphot-1);
+      TransformToCoordinate(this, pphot, nold, pphot->nphot-1);
     }
     if (window) {
       for (int ip = nold; ip < pphot->nphot; ip++) {
@@ -987,7 +987,7 @@ void MonteCarloBlock::TransferPhotonsOnBlock(int etype) {
       // is nothing to transform.
       const bool comoving = (boosts || tetrads);
       if (comoving) {
-        TransformToComoving(pphot,ip,ip);
+        TransformToComoving(this, pphot, ip, ip);
       } else if (IsPolarized(pmy_mc->polarized)) {
         ToScatteringBasis(this, pphot, ip);
       }
@@ -1036,7 +1036,7 @@ void MonteCarloBlock::TransferPhotonsOnBlock(int etype) {
       }
       // Lorentz transform to Eulerian frame and shift opacities
       if (boosts || tetrads) {
-        TransformToCoordinate(pphot,ip,ip);
+        TransformToCoordinate(this, pphot, ip, ip);
       }
     } // status == evolving
       // Update moments that compute radiation force and net heating/cooling
@@ -1329,7 +1329,7 @@ void MonteCarloBlock::UpdateMoments(Photon *pphot, Real dl, int ip) {
       // Only the comoving energy is needed so FrequencyShiftComoving
       // rebuilds the fluid four-velocity at the photon and contracts it with k locally,
       // in contrast to the cell-center projection used for other moments.
-      Real shift = FrequencyShiftComoving(pphot, ip);
+      Real shift = FrequencyShiftComoving(this, pphot, ip);
       e_scat = pphot->ep[ip] * shift;
       weight_scat = wp * e_scat * dl * shift / c_cgs;
     } else {
@@ -3034,266 +3034,6 @@ void MonteCarloBlock::ComputeTransformations() {
     } // loop over j
   } // loop over k
 }
-
-//----------------------------------------------------------------------------------------
-//! \fn void MonteCarloBlock::TransformToComoving(Photon *pphot, int ips, int ipe)
-//! \brief convert momentum vector to comoving (or tetrad) frame
-
-void MonteCarloBlock::TransformToComoving(Photon *pphot, int ips, int ipe) {
-
-  if (GENERAL_RELATIVITY) {
-    for(int ip=ips; ip<=ipe; ip++) {
-      // The comoving frame at the photon, from the one definition shared with the
-      // polarized scattering basis.  This is the inverse of TransformToCoordinate and the
-      // two are called around Scatter, which does not move the photon, so both see the
-      // same x
-      Real econ[4][4], ecov[4][4];
-      ComovingFrame(this, pphot, ip, econ, ecov);
-
-      Real k0init = pphot->k0p[ip];
-      // Transform to comoving tetrad.  In GR the coordinate-frame spatial components are
-      // dimensional, the comoving ones are a unit direction.
-      Real kcopy[4], k[4];
-      pphot->GetFourVector(ip, false, kcopy);
-      CoordinateToTetrad(kcopy, k, ecov);
-
-      // nufact must be taken from the local array: k0p is the energy, so writing it
-      // below also writes ep.
-      Real nufact = k[IMC0]/k0init;
-      pphot->SetFourVector(ip, true, k);
-
-      pphot->acp[ip] /= nufact;
-      pphot->scp[ip] /= nufact;
-    }
-  } else {
-    for(int ip=ips; ip<=ipe; ip++) {
-
-      int i1 = pphot->i1p[ip];
-      int i2 = pphot->i2p[ip];
-      int i3 = pphot->i3p[ip];
-
-      Real k0init = pphot->k0p[ip];
-      // The general pusher stores dimensional spatial components in the coordinate
-      // frame; the legacy pushers store a unit direction.
-      Real ki[4], kf[4];
-      pphot->GetFourVector(ip, !pmy_mc->general_pusher_flag, kf);
-
-      if (pmy_mc->general_pusher_flag) {
-        // One projection through the frame ComovingFrame defines, shared with
-        // MeridianBasis; it already carries the fluid velocity, so the boosts branch
-        // below is for the legacy pushers only.
-        Real econ[4][4], ecov[4][4];
-        ComovingFrame(this, pphot, ip, econ, ecov);
-        for (int i=0; i<4; i++) ki[i] = kf[i];
-        CoordinateToTetrad(ki, kf, ecov);
-      } else if (boosts) {
-        for (int i=0; i<4; i++) ki[i] = kf[i];
-        for (int j=0; j<4; j++) {
-          kf[j] = 0.;
-          for (int i=0; i<4; i++) {
-            kf[j] += boost_cmv(i3,i2,i1,j,i) * ki[i];
-          }
-        }
-      }
-
-      // Take nufact before storing: k0p is the energy, so the store also writes ep.
-      Real nufact = kf[IMC0]/k0init;
-      // comoving frame always keeps a unit propagation direction
-      pphot->SetFourVector(ip, true, kf);
-
-      // Into the basis the polarized scattering routines assume; see polarization.hpp.
-      // Legacy pushers only.
-      if (!pmy_mc->general_pusher_flag && IsPolarized(pmy_mc->polarized))
-        ToScatteringBasis(this, pphot, ip);
-  
-      pphot->acp[ip] /= nufact;
-      pphot->scp[ip] /= nufact;
-
-    } //end loop overip
-  } // end if GENERAL_RELATIVITY else
-
-}
-
-
-//----------------------------------------------------------------------------------------
-//! \fn void MonteCarloBlock::TransformToCoordinate(Photon *pphot, int ips, int ipe)
-//! \brief convert momentum vector to coordinate frame
-
-void MonteCarloBlock::TransformToCoordinate(Photon *pphot, int ips, int ipe) {
-
-  if (GENERAL_RELATIVITY) {
-    for(int ip=ips; ip<=ipe; ip++) {
-      // A sample a problem generator removed at emission has nothing to transform, and
-      // building its tetrad (inside a horizon, say) can return NaN.
-      if (pphot->statp[ip] != EVOLVING) continue;
-      // The same frame TransformToComoving projected into; see ComovingFrame.
-      Real econ[4][4], ecov[4][4];
-      ComovingFrame(this, pphot, ip, econ, ecov);
-
-      // Transform out of the comoving tetrad.  Comoving stores a unit direction, the GR
-      // coordinate frame stores dimensional components.
-      Real kcopy[4], k[4];
-      pphot->GetFourVector(ip, true, kcopy);
-      Real k0init = kcopy[IMC0];
-
-      TetradToCoordinate(kcopy, k, econ);
-
-      // nufact must be taken before storing: writing k0p also writes ep.
-      Real nufact = k[IMC0]/k0init;
-      pphot->SetFourVector(ip, false, k);
-
-      pphot->acp[ip] /= nufact;
-      pphot->scp[ip] /= nufact;
-    }
-  } else {
-    for(int ip=ips; ip<=ipe; ip++) {
-      if (pphot->statp[ip] != EVOLVING) continue;
-      int i1 = pphot->i1p[ip];
-      int i2 = pphot->i2p[ip];
-      int i3 = pphot->i3p[ip];
-
-      // Back out of the scattering basis.  Guarded on the legacy pusher exactly as
-      // before: the general pusher reaches this function through a different branch.
-      if (!pmy_mc->general_pusher_flag && IsPolarized(pmy_mc->polarized))
-        FromScatteringBasis(this, pphot, ip);
-
-      Real k0init = pphot->k0p[ip];
-      // comoving frame stores a unit direction
-      Real ki[4], kf[4];
-      pphot->GetFourVector(ip, true, kf);
-
-      if (pmy_mc->general_pusher_flag) {
-        // The exact inverse of the projection in TransformToComoving, through the same
-        // frame, so the round trip across a scattering closes.
-        Real econ[4][4], ecov[4][4];
-        ComovingFrame(this, pphot, ip, econ, ecov);
-        for (int i=0; i<4; i++) ki[i] = kf[i];
-        TetradToCoordinate(ki, kf, econ);
-      } else if (boosts) {
-        for (int i=0; i<4; i++) ki[i] = kf[i];
-        for (int j=0; j<4; j++) {
-          kf[j] = 0.;
-          for (int i=0; i<4; i++) {
-            kf[j] += boost_lab(i3,i2,i1,j,i) * ki[i];
-          }
-        }
-      }
-
-      // Take nufact before storing: writing k0p also writes ep.  The general pusher
-      // keeps dimensional spatial components in the coordinate frame; the legacy
-      // pushers keep a unit direction.
-      Real nufact = kf[IMC0]/k0init;
-      pphot->SetFourVector(ip, !pmy_mc->general_pusher_flag, kf);
-      // update opacities
-      pphot->acp[ip] /= nufact;
-      pphot->scp[ip] /= nufact;
-
-    } // for ip loop
-  } // end if GENERAL_RELATIVITY else
-}
-
-//----------------------------------------------------------------------------------------
-//! \fn Real MonteCarloBlock::FrequencyShiftComoving(Photon *pphot, int ip)
-//! \brief frequency shift factor from coordinate to comoving
-
-Real  MonteCarloBlock::FrequencyShiftComoving(Photon *pphot, int ip) {
-
-  if (GENERAL_RELATIVITY) {
-    // Evaluate the metric pair at the photon and hand it to the body below.  The general
-    // pusher calls the body directly with the pair it carries from step to step.
-    Real gcov[4][4], gcon[4][4];
-    Real x[4];
-    x[IMC0] = pphot->x0p[ip];
-    x[IMC1] = pphot->x1p[ip];
-    x[IMC2] = pphot->x2p[ip];
-    x[IMC3] = pphot->x3p[ip];
-    pcoord->MetricAndInverse(x, gcov, gcon);
-    return FrequencyShiftComoving(pphot, ip, gcov, gcon);
-  } else {
-    return FrequencyShiftComoving(pphot, ip, nullptr, nullptr);
-  }
-}
-
-Real MonteCarloBlock::FrequencyShiftComoving(Photon *pphot, int ip, const Real gcov[4][4],
-                                             const Real gcon[4][4]) {
-
-  if (GENERAL_RELATIVITY) {
-    // vel holds the fluid four-velocity when boosts are on and the normal observer
-    // otherwise, so the tetrad is well defined either way.  With boosts off the shift
-    // returned here is the purely gravitational one.
-    //
-    // Rebuilt at the photon rather than read from the cell center, so u.u = -1 holds
-    // here, where it is about to be contracted with k.
-    Real ucon[4];
-    FluidFourVelocity(gcov, gcon, pphot->i3p[ip], pphot->i2p[ip], pphot->i1p[ip], ucon);
-
-    Real k0init = pphot->k0p[ip];
-    // Called from the coordinate frame, where GR keeps dimensional components.
-    Real kcopy[4];
-    pphot->GetFourVector(ip, false, kcopy);
-
-    // Only the observer's energy is wanted, so build only the tetrad leg that carries it.
-    // ObserverEnergy reproduces ConstructTetrad + CoordinateToTetrad on this component
-    // bit for bit while skipping the Gram-Schmidt for the three spatial legs, which is
-    // roughly ten metric contractions and four square roots that never reach the answer.
-    // This sits in the general pusher's inner loop through UpdateOpacities, so the saving
-    // is what makes refreshing opacities more often than once per cell affordable.
-    // ObserverEnergy takes a mutable array (it only reads it); copy rather than
-    // const-cast, sixteen doubles.
-    Real g[4][4];
-    for (int i = 0; i < 4; i++)
-      for (int j = 0; j < 4; j++) g[i][j] = gcov[i][j];
-    return ObserverEnergy(ucon, kcopy, g)/k0init;
-  } else {
-    int i1 = pphot->i1p[ip];
-    int i2 = pphot->i2p[ip];
-    int i3 = pphot->i3p[ip];
-
-    Real k0init = pphot->k0p[ip];
-    // Called from the coordinate frame: the general pusher keeps dimensional spatial
-    // components there, the legacy pushers keep a unit direction.
-    Real ki[4], kf[4];
-    pphot->GetFourVector(ip, !pmy_mc->general_pusher_flag, kf);
-
-    if (tetrads) {
-      for (int i=0; i<4; i++) ki[i] = kf[i];
-      Real x[4], invtet[4][4];
-      x[0] = pphot->x0p[ip];
-      x[1] = pphot->x1p[ip];
-      x[2] = pphot->x2p[ip];
-      x[3] = pphot->x3p[ip];
-      pcoord->InverseTetrad(x,invtet);
-      for (int j=0; j<4; j++) {
-        kf[j] = 0.;
-        for (int i=0; i<4; i++) {
-          kf[j] += invtet[j][i] * ki[i];
-        }
-      }
-    }
-
-    // Boost from the tetrad frame into the fluid frame.  With boosts disabled the tetrad
-    // frame is already the comoving frame, and boost_cmv has never been filled by
-    // ComputeTransformations(), so it must not be applied here.
-    Real k0f;
-    if (boosts) {
-      k0f = 0.;
-      for (int i=0; i<4; i++) {
-        k0f += boost_cmv(i3,i2,i1,0,i) * kf[i];
-      }
-    } else {
-      k0f = kf[0];
-    }
-    /* Real nufact =k0f/k0init;
-     (std::isinf(nufact) || std::isnan(nufact)) {
-      printf("%g %g %g %g\n",boost_cmv(i3,i2,i1,0,0),boost_cmv(i3,i2,i1,0,1),
-            boost_cmv(i3,i2,i1,0,2),boost_cmv(i3,i2,i1,0,3));
-      printf("%g %g %g %g %g %g\n",k0init,k0f,kf[0],kf[1],kf[2],kf[3]);
-      pphot->PrintPhoton("shift: nan in boost",ip);
-      }*/
-    return k0f/k0init;
-  }
-
- }
 
 //----------------------------------------------------------------------------------------
 //! \fn void MonteCarloBlock::SetBoundaryValues(enum MCBoundaryFlag *input_bcs)

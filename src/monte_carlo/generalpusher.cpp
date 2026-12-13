@@ -11,6 +11,7 @@
 
 #include "montecarlo.hpp"
 #include "photon.hpp"
+#include "photon_frames.hpp"
 #include "photonpusher.hpp"
 #include "../mesh/mesh.hpp"
 
@@ -107,11 +108,11 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
       // Whatever left the opacities behind -- emission, or a coherent scatter that turned
       // the photon without recomputing them -- they cannot be assumed current on entry.
       if (!pmcb->shift_unity) {
-        UpdateOpacities(pphot,pmcb,ip);
+        UpdateOpacities(pphot,ip);
         chi = abs_tau ? pphot->scp[ip] : (pphot->scp[ip] + pphot->acp[ip]);
       } else if (pphot->i1p[ip] != oi1 || pphot->i2p[ip] != oi2
                  || pphot->i3p[ip] != oi3) {
-        UpdateOpacities(pphot,pmcb,ip);
+        UpdateOpacities(pphot,ip);
         chi = abs_tau ? pphot->scp[ip] : (pphot->scp[ip] + pphot->acp[ip]);
         oi1 = pphot->i1p[ip]; oi2 = pphot->i2p[ip]; oi3 = pphot->i3p[ip];
       }
@@ -125,7 +126,7 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
         acon_valid = false;
         metric_valid = false;
         if (pphot->statp[ip] != EVOLVING) break;
-        UpdateOpacities(pphot,pmcb,ip);
+        UpdateOpacities(pphot,ip);
         chi = abs_tau ? pphot->scp[ip] : (pphot->scp[ip] + pphot->acp[ip]);
         oi1 = pphot->i1p[ip]; oi2 = pphot->i2p[ip]; oi3 = pphot->i3p[ip];
         tauremaining = GetOpticalDepth(pran);
@@ -217,44 +218,18 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
 }
 
 //----------------------------------------------------------------------------------------
-//! \fn void GeneralPusher::UpdateOpacities(Photon *pphot, MonteCarloBlock *pmcb, int ip)
-//! \brief update opacities after a photon has changed cells
+//! \fn Real GeneralPusher::ComovingShift(Photon *pphot, int ip)
+//! \brief the factor from the lab energy to the comoving one at the photon's position
+//!        and direction, with the metric pair the last step ended with
 
-void GeneralPusher::UpdateOpacities(Photon *pphot, MonteCarloBlock *pmcb, int ip) {
-
-    if (pphot->statp[ip] == EVOLVING) {
-    // Opacities need to be calculated using comoving frame energy and then transformed
-    // back to Eulerian frame when Lorentz Transformations are enabled.
-    Real shift;
-    int i1 = pphot->i1p[ip];
-    int i2 = pphot->i2p[ip];
-    int i3 = pphot->i3p[ip];
-    if (pmcb->boosts || pmcb->tetrads) {
-      // Shift photon energy to comoving frame.  The metric pair at the photon is the one
-      // the last step ended with, so hand it over rather than have the shift recompute it.
-      Real x[4], gcov[4][4], gcon[4][4];
-      x[IMC0] = pphot->x0p[ip];
-      x[IMC1] = pphot->x1p[ip];
-      x[IMC2] = pphot->x2p[ip];
-      x[IMC3] = pphot->x3p[ip];
-      MetricPairAt(x, gcov, gcon);
-      shift = pmy_mcb->FrequencyShiftComoving(pphot, ip, gcov, gcon);
-      pphot->ep[ip] *= shift;
-      // compute opacities in comoving frame
-      pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb,pphot,ip);
-      pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb,pphot,ip);
-      // Shift energy back to Eulerian frame
-      pphot->ep[ip] /= shift;
-      // Shift opaciteis to Eulerian frame
-      pphot->acp[ip] *= shift;
-      pphot->scp[ip] *= shift;
-    } else {
-      // No distinction between comovinng frame and eulerian frame
-      pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb,pphot,ip);
-      pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb,pphot,ip);
-    }
-
-  }
+Real GeneralPusher::ComovingShift(Photon *pphot, int ip) {
+  Real x[4], gcov[4][4], gcon[4][4];
+  x[IMC0] = pphot->x0p[ip];
+  x[IMC1] = pphot->x1p[ip];
+  x[IMC2] = pphot->x2p[ip];
+  x[IMC3] = pphot->x3p[ip];
+  MetricPairAt(x, gcov, gcon);
+  return FrequencyShiftComoving(pmy_mcb, pphot, ip, gcov, gcon);
 }
 
 // Compiled only with MC_VERLET_DK (photon.hpp): the dk*p columns it advances are not

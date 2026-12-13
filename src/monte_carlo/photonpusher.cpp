@@ -13,6 +13,7 @@
 
 // Athena++ headers
 #include "photon.hpp"
+#include "photon_frames.hpp"
 #include "mrw.hpp"
 #include "photonpusher.hpp"
 #include "../mesh/mesh.hpp"
@@ -254,35 +255,49 @@ void PhotonPusher::MovePhotonToNextZone(Photon *pphot, MCCoord *pco, MonteCarloB
 
   // Update opacities
   if (pphot->statp[ip] == EVOLVING) {
-    // Opacities need to be calculated using comoving frame energy and then transformed
-    // back to Eulerian frame when Lorentz Transformations are enabled.
-    int &i1 = pphot->i1p[ip];
-    int &i2 = pphot->i2p[ip];
-    int &i3 = pphot->i3p[ip];
     // two_band_decorrelate: the new cell's lines unrelated to the old cell's with this
     // probability, so the band rank is redrawn before the absorption is read
     if (pmy_mcb->table_decorrelate > 0.
         && pmy_mcb->pran->uniform() < pmy_mcb->table_decorrelate)
       pphot->ubp[ip] = pmy_mcb->pran->uniform();
-    if (pmy_mcb->boosts || false) {
-      // Shift photon energy to comoving frame
-      //Real shift = pmy_mcb->LorentzTransformFrequencyShift(pphot,ip);
-      Real shift = pmy_mcb->FrequencyShiftComoving(pphot,ip);
-      pphot->ep[ip] *= shift;
-      // compute opacities in comoving frame
-      pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb,pphot,ip);
-      pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb,pphot,ip);
-      // Shift energy back to Eulerian frame
-      pphot->ep[ip] /= shift;
-      // Shift opacities to Eulerian frame
-      pphot->acp[ip] *= shift;
-      pphot->scp[ip] *= shift;
-    } else {
-      // No distinction between comovinng frame and eulerian frame
-      pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb,pphot,ip);
-      pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb,pphot,ip);
-    }
+    UpdateOpacities(pphot, ip);
   }
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn void PhotonPusher::UpdateOpacities(Photon *pphot, int ip)
+//! \brief the lab-frame opacities of the photon's cell at its energy and direction:
+//!        computed at the comoving energy and shifted to the lab when the frames differ.
+//!        Called at a cell crossing, at every step of the general pusher when the shift
+//!        varies along the path, and wherever the direction changes without a crossing
+//!        (the lattice's return at an interface).
+
+void PhotonPusher::UpdateOpacities(Photon *pphot, int ip) {
+  MonteCarloBlock *pmcb = pmy_mcb;
+  if (!(pmcb->boosts || pmcb->tetrads)) {
+    // the lab frame is the comoving frame
+    pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
+    pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb, pphot, ip);
+    return;
+  }
+  // the opacities at the comoving energy, then the energy and the opacities back to
+  // the lab
+  const Real shift = ComovingShift(pphot, ip);
+  pphot->ep[ip] *= shift;
+  pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
+  pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb, pphot, ip);
+  pphot->ep[ip] /= shift;
+  pphot->acp[ip] *= shift;
+  pphot->scp[ip] *= shift;
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn Real PhotonPusher::ComovingShift(Photon *pphot, int ip)
+//! \brief the factor from the lab energy to the comoving one at the photon's position
+//!        and direction, with the metric evaluated at the photon
+
+Real PhotonPusher::ComovingShift(Photon *pphot, int ip) {
+  return FrequencyShiftComoving(pmy_mcb, pphot, ip);
 }
 
 //----------------------------------------------------------------------------------------

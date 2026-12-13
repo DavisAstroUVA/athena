@@ -250,7 +250,7 @@ void OpacityTable::Read(ParameterInput *pin) {
     ATHENA_ERROR(msg);
   }
   std::string nfree_name = pin->GetOrAddString("opacitytable", "nfree_file", "");
-  if (nfree_name == "none") nfree_name = "";  // the spelling a deck can override from
+  if (nfree_name == "none") nfree_name = "";  // the spelling an input file can override from
   if (table_ne && nfree_name.empty()) {
     std::stringstream msg;
     msg << "### FATAL ERROR in OpacityTable::Read" << std::endl

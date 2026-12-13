@@ -49,7 +49,7 @@ void CartesianPusher::Move(Photon *pphot, int ips, int ipe) {
     // With discrete diffusion a walker hops before any flight, a photon that
     // converts at a face during its flight walks after it, and a walk that ends in
     // emergence starts a fresh flight; each pass of this loop is one flight, repeated
-    // only for a photon that converted to diffusion during it, so with ddmc off the
+    // only for a photon that converted to diffusion during it, so with ddmc off it
     // runs once, representing a single flight.
     Real tauremaining = 0.;
     bool first_pass = true;

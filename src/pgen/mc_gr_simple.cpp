@@ -21,6 +21,7 @@
 #include "../mesh/mesh.hpp"
 #include "../monte_carlo/montecarlo.hpp"
 #include "../monte_carlo/photon.hpp"
+#include "../monte_carlo/photon_frames.hpp"
 #include "../monte_carlo/photonpusher.hpp"
 #include "../monte_carlo/tetrad.hpp"
 
@@ -355,7 +356,7 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin){
 
 void MonteCarloBlock::FinalizePhoton(Photon *pphot, int ip) {
 
-  TransformToComoving(pphot,ip,ip);
+  TransformToComoving(this, pphot, ip, ip);
 
 }
 

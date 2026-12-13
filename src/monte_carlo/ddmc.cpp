@@ -61,6 +61,7 @@
 #include "mccoord.hpp"
 #include "montecarlo.hpp"
 #include "photon.hpp"
+#include "photon_frames.hpp"
 #include "photonpusher.hpp"
 
 namespace {
@@ -465,7 +466,7 @@ void PhotonPusher::DDMCPlaceAtCentre(Photon *pphot, int ip, int i3, int i2, int 
 
 void PhotonPusher::DDMCSetWalker(Photon *pphot, int ip, bool comoving) {
   MonteCarloBlock *pmcb = pmy_mcb;
-  if (boosts && !comoving) pmcb->TransformToComoving(pphot, ip, ip);
+  if (boosts && !comoving) TransformToComoving(pmcb, pphot, ip, ip);
   pphot->k1p[ip] = pphot->k2p[ip] = pphot->k3p[ip] = 0.;
   if (IsPolarized(pmy_mc->polarized)) {
     pphot->sqp[ip] = 0.;
@@ -544,7 +545,7 @@ void PhotonPusher::DDMCLeave(Photon *pphot, MCRandom *pran, int ip) {
   pphot->nmvp[ip] = 0;
   pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
   pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb, pphot, ip);
-  if (boosts) pmcb->TransformToCoordinate(pphot, ip, ip);
+  if (boosts) TransformToCoordinate(pmcb, pphot, ip, ip);
 }
 
 //----------------------------------------------------------------------------------------
@@ -609,7 +610,7 @@ void PhotonPusher::DDMCEmerge(Photon *pphot, MCRandom *pran, int ip, int face,
   // the opacities at the comoving energy, which the transform to the lab then shifts
   pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
   pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb, pphot, ip);
-  if (boosts) pmcb->TransformToCoordinate(pphot, ip, ip);
+  if (boosts) TransformToCoordinate(pmcb, pphot, ip, ip);
   pmcb->nddmc[DDMC_EMERGED]++;
   if (advective) pmcb->nddmc[DDMC_EMERGED_ADVECT]++;
   if (pmcb->ddmc_jump(i3,i2,i1) & (1 << face)) pmcb->nddmc[DDMC_EMERGED_JUMP]++;
@@ -1209,7 +1210,7 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
     pphot->i1p[ip] = n1;
     pphot->i2p[ip] = n2;
     pphot->i3p[ip] = n3;
-    pmcb->TransformToComoving(pphot, ip, ip);
+    TransformToComoving(pmcb, pphot, ip, ip);
     pphot->i1p[ip] = i1;
     pphot->i2p[ip] = i2;
     pphot->i3p[ip] = i3;
@@ -1221,7 +1222,7 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
       pphot->i1p[ip] = n1;
       pphot->i2p[ip] = n2;
       pphot->i3p[ip] = n3;
-      pmcb->TransformToCoordinate(pphot, ip, ip);
+      TransformToCoordinate(pmcb, pphot, ip, ip);
       pphot->i1p[ip] = i1;
       pphot->i2p[ip] = i2;
       pphot->i3p[ip] = i3;
@@ -1296,7 +1297,7 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
     pphot->i1p[ip] = n1;
     pphot->i2p[ip] = n2;
     pphot->i3p[ip] = n3;
-    pmcb->TransformToCoordinate(pphot, ip, ip);
+    TransformToCoordinate(pmcb, pphot, ip, ip);
     pphot->i1p[ip] = i1;
     pphot->i2p[ip] = i2;
     pphot->i3p[ip] = i3;
@@ -1309,5 +1310,7 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
   if (axis == 0) pphot->x1p[ip] = x;
   else if (axis == 1) pphot->x2p[ip] = x;
   else pphot->x3p[ip] = x;
+  // the lab opacities for the new direction
+  UpdateOpacities(pphot, ip);
   return true;
 }

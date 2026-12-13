@@ -60,6 +60,7 @@
 #include "montecarlo.hpp"
 #include "mrw.hpp"
 #include "photon.hpp"
+#include "photon_frames.hpp"
 #include "photonpusher.hpp"
 #include "polarization.hpp"
 #include "tetrad.hpp"
@@ -606,11 +607,11 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
     const Real e_lab = pphot->ep[ip];
     if (fr.general && IsPolarized(pmy_mc->polarized))
       CoherencyToScatteringStokes(pmcb, pphot, ip); // sip, before the tensor is dropped
-    pmcb->TransformToComoving(pphot, ip, ip);
+    TransformToComoving(pmcb, pphot, ip, ip);
     if (!fr.general) nufact = pphot->ep[ip]/e_lab;
   }
   auto decline = [&](int why) {
-    if (transformed) pmcb->TransformToCoordinate(pphot, ip, ip);
+    if (transformed) TransformToCoordinate(pmcb, pphot, ip, ip);
     pmcb->nmrw_decline++;
     pmcb->nmrw_declined[why]++;
     return false;
@@ -860,7 +861,7 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
     pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
     pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb, pphot, ip);
   }
-  if (transformed) pmcb->TransformToCoordinate(pphot, ip, ip);
+  if (transformed) TransformToCoordinate(pmcb, pphot, ip, ip);
   const bool newzone = UpdateZone(pphot, ip);
   if (pphot->statp[ip] != EVOLVING) return true;
   if (newzone && !fr.general) {

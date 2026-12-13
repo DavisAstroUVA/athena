@@ -104,6 +104,11 @@ public:
   virtual void MovePhotonToNextZone(Photon *pphot, MCCoord *pco,
                MonteCarloBlock *pmcb, int face, bool ascend[3], int ip);
   virtual bool UpdateZone(Photon *pphot, int ip);
+  //! the lab-frame opacities of the photon's cell at its energy and direction
+  void UpdateOpacities(Photon *pphot, int ip);
+  //! the factor from the lab energy to the comoving one at the photon's position and
+  //! direction; the general pusher evaluates it with the metric pair it carries
+  virtual Real ComovingShift(Photon *pphot, int ip);
   virtual bool IsOnBlock(Photon *pphot, int ip);
 //  virtual bool UpdateSingleZone(Photon *pphot, int ip, bool *multizone);
   // Modified random walk (mrw.cpp)
@@ -214,7 +219,7 @@ public:
 
   // functions
   void Move(Photon *pphot, int ips, int ipe);
-  void UpdateOpacities(Photon *pphot, MonteCarloBlock *pmcb, int ip);
+  Real ComovingShift(Photon *pphot, int ip) override;
   //! the cell in the normal observer's tetrad at the photon, with the fluid's velocity
   //! relative to that observer (mrw.cpp)
   bool MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr);

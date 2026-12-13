@@ -15,6 +15,7 @@
 #include "../athena.hpp"
 #include "../athena_arrays.hpp"
 #include "mcexchange.hpp"
+#include "photon_frames.hpp"
 
 namespace {
 //! Charges the time a hand-off function spends to its block's pending load-balancing
@@ -1130,8 +1131,7 @@ void Photon::GetPositionIndices(int ibegin, int iend) {
     MonteCarloBlock *pmcb = pmy_mcb;
     if (pmcb->boosts) {
       // Shift photon energy to comoving frame
-      //Real shift = pmcb->LorentzTransformFrequencyShift(this,k);
-      Real shift = pmcb->FrequencyShiftComoving(this,k);
+      Real shift = FrequencyShiftComoving(pmcb, this, k);
       if (( std::isinf(shift)) || (std::isnan(shift)) ) {
         printf("shift: %d %d %d %g %g %g %g\n",i1p[k],i2p[k],i3p[k],shift,xi1,xi2,xi3);
       }
