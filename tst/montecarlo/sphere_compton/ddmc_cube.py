@@ -60,7 +60,7 @@ R0 = 1.e10        # the cube's half-width is 1.25 R0, as the gridded sphere deck
 
 
 def write_athinput(filename, name, nx, mb, tau, nphot, iseed, ddmc, ddmc_tau, emergence,
-                   beta=0., profile='uniform'):
+                   beta=0., profile='uniform', general_pusher=False, stepsize=0.5):
     """the gridded-sphere deck with the sphere pushed out to a hundred times the mesh, so
     the medium fills the mesh and the escape surface is never met; escape at the mesh
     boundaries.  mc_sphere_isoth takes the density from tau over radius, so the deck's
@@ -103,6 +103,7 @@ abs_method = weight
 polarized  = none
 verbose    = true
 {'boosts     = true' if beta else ''}
+{f'general_pusher = true{chr(10)}varystep = true{chr(10)}stepsize = {stepsize}' if general_pusher else ''}
 
 <ddmc>
 enable  = {'true' if ddmc else 'false'}
@@ -175,7 +176,8 @@ def load_paths(files, energy=False):
 def run(args, name, ddmc):
     deck = os.path.join(args.workdir, f'athinput.{name}')
     write_athinput(deck, name, args.nx, args.mb or args.nx, args.tau, args.nphot,
-                   args.iseed, ddmc, args.ddmc_tau, args.emergence, args.beta, args.profile)
+                   args.iseed, ddmc, args.ddmc_tau, args.emergence, args.beta, args.profile,
+                   args.general_pusher, args.stepsize)
     exe = os.path.join(args.path, 'bin', 'athena')
     cmd = [exe, '-i', deck, '-d', args.workdir]
     if args.mcranks > 1:
@@ -260,6 +262,10 @@ def parse_args(argv=None):
     ap.add_argument('--ddmc-tau', type=float, default=3.)
     ap.add_argument('--emergence', default='asymptotic', choices=['asymptotic', 'isotropic'])
     ap.add_argument('--mcranks', type=int, default=1)
+    ap.add_argument('--general-pusher', action='store_true',
+                    help='integrate with the general pusher (a Minkowski -g build too)')
+    ap.add_argument('--stepsize', type=float, default=0.5,
+                    help='the general pusher\'s step in cells')
     ap.add_argument('--no-analog', action='store_true', help='skip the analog run')
     ap.add_argument('--beta', type=float, default=0.,
                     help='fluid velocity in units of c (boosts on): along z, or at the '

@@ -78,6 +78,8 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   }
   const bool homologous = (profile == "homologous");
   Real gamma = peos->GetGamma();
+  // the velocity as a fraction of c, for the four-velocity of a relativistic build
+  const Real beta0 = vel;
   vel *= c;
 
   Real mp = 1.6726e-24;
@@ -91,6 +93,38 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   // hydro density floor: a cell floored up in density keeps its momentum, and the
   // kinetic energy that frees up becomes heat, 3e9 K in a cell at 0.1 c
   Real floor_frac = pin->GetOrAddReal("problem","rho_floor_frac",1.e-6);
+#if GENERAL_RELATIVITY
+  // c = 1 in the hydro: the velocity primitive is the spatial four-velocity gamma beta
+  // and the pressure is in units of rho c^2 (InitUserMonteCarloData sets tgas_cgs so
+  // the Monte Carlo reads the temperature back)
+  AthenaArray<Real> bb;
+  for (int k=ks; k<=ke; k++) {
+    for (int j=js; j<=je; j++) {
+      for (int i=is; i<=ie; i++) {
+        Real r = std::sqrt(SQR(pcoord->x1v(i)) + SQR(pcoord->x2v(j)) + SQR(pcoord->x3v(k)));
+        const bool inside = (r < rad0);
+        Real rhoc = inside ? rho : rho*floor_frac;
+        Real beta[3] = {0., 0., 0.};
+        if (inside) {
+          if (homologous) {
+            beta[0] = beta0*pcoord->x1v(i)/rad0;
+            beta[1] = beta0*pcoord->x2v(j)/rad0;
+            beta[2] = beta0*pcoord->x3v(k)/rad0;
+          } else {
+            beta[2] = beta0;
+          }
+        }
+        const Real lorentz = 1./std::sqrt(1. - SQR(beta[0]) - SQR(beta[1]) - SQR(beta[2]));
+        phydro->w(IDN,k,j,i) = phydro->w1(IDN,k,j,i) = rhoc;
+        phydro->w(IPR,k,j,i) = phydro->w1(IPR,k,j,i) = rideal*rhoc*temp/(c*c);
+        phydro->w(IVX,k,j,i) = phydro->w1(IVX,k,j,i) = lorentz*beta[0];
+        phydro->w(IVY,k,j,i) = phydro->w1(IVY,k,j,i) = lorentz*beta[1];
+        phydro->w(IVZ,k,j,i) = phydro->w1(IVZ,k,j,i) = lorentz*beta[2];
+      }
+    }
+  }
+  peos->PrimitiveToConserved(phydro->w, bb, phydro->u, pcoord, is, ie, js, je, ks, ke);
+#else
   for (int k=ks; k<=ke; k++) {
     for (int j=js; j<=je; j++) {
       for (int i=is; i<=ie; i++) {
@@ -123,6 +157,7 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
       }
     }
   }
+#endif
 }
 
 //========================================================================================
@@ -133,6 +168,15 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
 void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin){
 
   nuser_var = 3;
+#if GENERAL_RELATIVITY
+  // the generator writes the pressure in units of rho c^2 with the gas constant of
+  // the default composition, so the temperature is recovered with its inverse
+  if (!pin->DoesParameterExist("problem","tgas_cgs")) {
+    const Real c = 2.99792458e10;
+    const Real heabund = pin->GetOrAddReal("problem","heabund",0.09);
+    pin->SetReal("problem","tgas_cgs", c*c/MonteCarloBlock::GasConstant(heabund));
+  }
+#endif
   // With <problem> time set (a path length, c = 1) the photons stop there; otherwise
   // at the sphere
   Real time = pin->GetOrAddReal("problem","time",-1.);

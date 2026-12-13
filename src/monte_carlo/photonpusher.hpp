@@ -130,6 +130,9 @@ public:
   //! convert or return a photon whose next cell is a diffusion cell
   bool DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
                     const bool ascend[3]);
+  //! whether a photon's lab storage differs from its comoving one (a moving fluid, or
+  //! the general pusher's coordinate components), so that the lattice transforms it
+  bool DDMCFrames() const;
   void DDMCWalk(Photon *pphot, MCRandom *pran, int ip);
   void DDMCConvert(Photon *pphot, int ip);
   void DDMCRelease(Photon *pphot, MCRandom *pran, int ip, bool energy = false);
@@ -240,6 +243,11 @@ public:
   Real StepSize(Photon *pphot, int ip);
   //! the step to the nearest cell face along k, straight-line estimate
   Real FaceStep(Photon *pphot, int ip);
+  // the face FaceStep aimed at: its axis and whether it is the upper one
+  int face_axis_;
+  bool face_up_;
+  //! whether the photon lies across that face of its cell
+  bool AcrossFace(Photon *pphot, int ip) const;
 
   // The metric pair at the point the last RK4 step ended
   Real metric_x[4];

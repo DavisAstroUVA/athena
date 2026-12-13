@@ -490,11 +490,147 @@ change at a hop, and the interface test in the diffusion cell's frame.
 
 ### D5. Kerr-Schild and the general pusher; the XRB
 
-Build: the tetrad-frame widths and the time conversion, the hop through two tetrads.
-Tests: `mc_isoth_gr` disk atmosphere; the XRB at the production thresholds against
-`d01_emis2`: the four bands within the analog output scatter, the image, escape and
-absorption counts, the cost ratio with the measured-cost partition on.  Gate: bands
-within the scatter; a speedup near the ceiling of D3's decision run.
+Status (2026-12-13): items 3 and 4 built and G1 passed (below); items 1, 2 and 5 and
+gates G2 to G5 open.  The constructor admits `<ddmc> enable` under the general pusher
+in flat spacetime only (a `-g` build must be `--coord=minkowski`) and refuses it with
+polarization.
+
+What items 3 and 4 built.  `MonteCarloBlock::DDMCCellVelocity` and `DDMCCellGammaBeta`
+are the one reading of the fluid velocity the walk, the advective crossing and the hop
+deposit take: from `vel` in a flat build, and in a relativistic build from four new
+slots of the rate table (`DDMC_RATE_U` to `+3`, the coordinate four-velocity at the cell
+centre by `FluidFourVelocity`, over the ghosts; `DDMC_RATE_SQRTG`, sqrt(-g) there), the
+divergence slot holding the expansion scalar (sqrt(-g) u^i),i / sqrt(-g) by a centred
+difference.  The drift of a dwell is u^i ct per unit of coordinate on every axis (the
+flat spherical scale factors apply to the legacy pusher only).  `DDMCComovingEnergy`
+takes `FrequencyShiftComoving` under the general pusher or in GR, and the frame
+transforms at conversion, release, emergence and the face test run under
+`DDMCFrames()`, `boosts || tetrads`, since the general pusher's lab storage differs from
+the comoving one with the fluid at rest.  `GeneralPusher::Move` has the Cartesian
+pusher's do-while over flights with `DDMCBeforeFlight`; `FaceStep` records the face it
+aims at (`face_axis_`, `face_up_`), and when the face step was the one taken and the
+geodesic did cross it (`AcrossFace`), `DDMCFaceTest` runs on that face before
+`UpdateZone`, a lattice event clearing the metric and connection caches.  A step shorter
+than the face step that still leaves the cell (curvature) crosses without the test, as
+an edge crossing does.  `mc_sphere_isoth` sets the primitive four-velocity and the
+pressure in units of rho c^2 under GR and `tgas_cgs` to c^2 over the gas constant;
+`ddmc_cube.py --general-pusher [--stepsize]` runs the cube under the general pusher.
+
+G1 (2026-12-13, `--coord=minkowski -g`, general pusher at `stepsize` 0.1 of the cell
+crossing, against the Cartesian pusher's binary of the same tree, 1e5 photons, one
+rank).  The cube (8 cells, half-width depth 40): mean escape path 1083.8 +- 5.0 against
+the exact lattice's 1091.5 and the Cartesian lattice's 1083.6; with a uniform flow at
+beta 0.1, 341.9 against 342.0, energy ratio to analog 0.9925 on both.  The gridded
+sphere (16 cells, tau 40, Compton at theta 2e-3, x0 1): the general-pusher lattice
+against the Cartesian lattice, max CDF difference in units of the two-sample
+Kolmogorov scale, spectrum and escape path: static 0.7 and 0.9, uniform beta 0.1 0.6
+and 0.8, homologous beta 0.1 0.7 and 1.3; mean escaping energy ratios 0.9968, 0.9983,
+0.9983.  Against its own analog run the general-pusher lattice is where the Cartesian
+one is: energy ratio 0.9974 (Cartesian 0.9996) static, 1.0183 (1.0172) uniform, 0.9686
+(0.9703) homologous; the paths within 1 percent at the median.  The legacy pushers and
+the general pusher with the lattice off are bitwise (the sphere lattice and analog
+inputs of D4 and the snake atmosphere).  Cost: the general pusher's dwell is 0.48 us
+against 0.34 (cube), its analog scattering 1.46 us against 0.24, so the lattice's
+speedup is larger there (147 against 34 on the cube).  Found on the way: the general
+pusher never set the pusher's `dl` member (the step's displacement, which the escape
+hooks of `mc_sphere_isoth` and `mc_lya_lattice` sum), so under it the hooks summed a
+stale value; it now holds the step's lab path, `step` times the energy, and the user
+work of a step runs before the face test, as in the Cartesian pusher, so a converting
+step is counted.  One scattering in 2e6 of a general-pusher lattice run falls in a floor
+cell outside the sphere; not pursued.
+
+What the survey found.  The walk is nearer covariant than the sketch above assumed.
+The lab time of a dwell, `gam * ct`, and the drift, `gam * beta * ct`, are `u^t ct`
+and `u^i ct` in coordinate components, which is the general-relativistic statement
+already; the walker's energy is comoving; the frame transforms the lattice calls
+(`TransformToComoving`, `TransformToCoordinate`, `FrequencyShiftComoving`) have GR
+branches that the general pusher's transport already exercises.  What is written for
+flat space:
+
+1. The widths.  `DDMCCellWidths` takes coordinate widths and `DDMCFaceFactors` patches
+   the spherical-polar cell by hand.  In Kerr-Schild the spatial metric is off-diagonal
+   at order 2M/r, so the proper length of a cell's edge (what `MRWFrame` calls `W`) and
+   the perpendicular distance between its two faces differ by tens of percent near the
+   horizon, and the edge length is the wrong depth for leakage.
+2. The directions at faces.  `DDMCEmerge`, the return branch of `DDMCFaceTest` and its
+   cosine take the face's coordinate axis for its normal.  In a Gram-Schmidt tetrad
+   only one of the three face normals is a leg.
+3. The fluid data.  `DDMCComovingEnergy`, the drift interpolation of `DDMCWalk` and the
+   advective crossing read `vel` as (gamma, gamma beta); GR builds hold `uprim` and
+   assemble the four-velocity on demand.  The divergence slot is the flat div(beta).
+4. The hooks.  `GeneralPusher::Move` calls nothing of the lattice; `FaceStep` does not
+   say which face it aims at; the constructor refuses `<ddmc> enable` under the general
+   pusher.
+5. Polarization.  A conversion zeroes the Stokes columns; the general pusher carries
+   the coherency tensor.
+
+Build, in this order, each item gated before the next:
+
+- **The cell frame** (item 1).  Under the general pusher `BuildDDMCRates` builds, for
+  every cell including the ghosts, the normal observer's tetrad at the cell centre, the
+  lapse, the fluid four-velocity in coordinate components and on the tetrad legs (gamma
+  and beta_tet, as `MRWFrame` forms them), the proper volume sqrt(gamma_ij) dx1 dx2 dx3
+  and the proper area of each face from the induced metric at the face centre.  The
+  depth along a face pair is the volume over the mean face area, and a face's rate is
+  2 A_f / (3 V (chi_c Delta_c + chi_n Delta_n)), the finite-volume form that
+  `DDMCFaceFactors` writes by hand for the spherical cell.  The legacy pushers keep
+  their routines, so every flat result stays bitwise; the two forms agree to second
+  order in the cell size, which a gate checks.  The rate table gains the frame
+  quantities the walk needs per dwell (gamma, beta_tet, u^mu, lapse) so that nothing
+  is evaluated per dwell that the build can hold.
+- **Face normals** (item 2).  `DDMCFaceNormal(cell, face, frame)`: the face's covector
+  carried to the comoving tetrad, its spatial part normalized; `DirectionAboutNormal`
+  draws a direction with the given cosine and azimuth about it.  The emergence, the
+  return and the conversion cosine use them under the general pusher; under the legacy
+  pushers the normal is the axis and `FaceDirection` is unchanged.  Under the general
+  pusher the direction goes to coordinates through `TetradToCoordinate` with the
+  comoving tetrad at the photon, the same route `DDMCLeave` takes now.
+- **The fluid through the frame** (item 3).  The comoving energy of a transport photon
+  by `FrequencyShiftComoving`; the drift in coordinate units with u^i interpolated
+  across the cell, the face reached in coordinates (the flat code's `scale` becomes the
+  identity in that form, and the legacy spherical case keeps its orthonormal reading);
+  the divergence slot holds the expansion scalar, a centred difference of sqrt(-g) u^i
+  over sqrt(-g); the dwell's moments through `UpdateMomentsMRW` with the frame's
+  beta_tet and gamma; the coordinate time of a dwell u^t ct, the budget u^t dtp.
+- **The hooks** (item 4).  `DDMCBeforeFlight` at the top of the per-photon loop in the
+  do-while form of the Cartesian pusher; `FaceStep` records the face and side it aims
+  at, and `DDMCFaceTest` runs on that face before `UpdateZone` when the face step was
+  the one taken; a lattice event invalidates the metric and connection caches; the
+  constructor's refusal is lifted.
+- **Polarization** (item 5): refused with the lattice under the general pusher in
+  this phase; the tensor reset at a conversion is D6's.
+
+Tests, all against analog on the same binary unless said otherwise, the tools of
+`tst/montecarlo/sphere_compton/`:
+
+- G1, flat space through the GR machinery: `mc_sphere_isoth` built with
+  `--coord=minkowski -g` (the generator sets the four-velocity there, a small edit);
+  `ddmc_cube.py` (the exact first-passage check) and `sphere_compton.py` static and at
+  beta 0.1, uniform and homologous, with the Cartesian pusher's numbers as the
+  reference: paths within 1 percent, energies within the 2 to 3 percent D4 measured.
+- G2, the finite-volume rates against the legacy ones: the sphere in spherical polar
+  under the general pusher (`--coord=spherical_polar`, `general_pusher = true`, flat)
+  against the legacy spherical pusher, both lattice, same input: spectra and escape
+  fractions within the sampling scale.
+- G3, curved spacetime: a shell of `mc_isoth_gr` at R = 6 with Thomson or Compton
+  scattering added at an electron-scattering depth of 30 across it, a = 0 and a = 0.9
+  (the off-diagonal metric), free-free emission inside: the escaping luminosity,
+  spectrum and the energy density in the shell, lattice against analog; the report's
+  counts.  The shell reaches the poles, where the general pusher loses 0.02 percent of
+  photons on both sides of the comparison; the theta range is not restricted.
+- G4, the XRB on this host: `mc_readhdf_gr` on the 128-cubed snapshot
+  `edd_survey.full.00600.athdf` (464 blocks, 8 levels, 7 GB; the decision run put 80
+  percent of its scatterings in lattice cells), 1e6 photons, 48 ranks, `nout = 4`:
+  the four bands of `band_luminosity.py`, the escape and absorption counts and the
+  cost ratio, lattice against analog.  Gate: bands within the output scatter; the
+  speedup recorded against the 2.8 ceiling of the hires count.
+- G5, the hires XRB against `d01_emis2` at the production thresholds on the cluster
+  (the user's run): bands within the analog output scatter, the image, escape and
+  absorption counts, the cost ratio with the measured-cost partition on.
+
+Record: the guide's Section "Curved spacetime" rewritten to what was built, a "What D5
+built" section with the measurements, the `CLAUDE.md` discrete-diffusion entry; the
+wiki page is D6's.
 
 ### D6. Production features
 

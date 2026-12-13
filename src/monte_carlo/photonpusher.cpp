@@ -29,6 +29,7 @@ PhotonPusher::PhotonPusher(MonteCarloBlock *pmcb) {
   pcoord = NULL;
   UserWorkInMove = pmcb->pmy_mc->UserWorkInMove;
   capmove = pmcb->pmy_mc->capmove;
+  dl = 0.;
 
   // MRW acceleration
   mrw_ = pmcb->mrw;

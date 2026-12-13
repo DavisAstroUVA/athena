@@ -745,7 +745,10 @@ public:
   // BuildDDMCRates from the fluid.
   AthenaArray<int> ddmc_cell;
   AthenaArray<Real> ddmc_rate;
-  enum {DDMC_RATE_TOT = 6, DDMC_RATE_W = 7, DDMC_RATE_DIV = 10, DDMC_NRATE = 11};
+  // slots 11..14 hold the fluid's coordinate four-velocity at the cell's centre and 15
+  // sqrt(-g) there, over the ghosts too, in general relativity only
+  enum {DDMC_RATE_TOT = 6, DDMC_RATE_W = 7, DDMC_RATE_DIV = 10, DDMC_RATE_U = 11,
+        DDMC_RATE_SQRTG = 15, DDMC_NRATE = 16};
   int64_t nddmc[NDDMCCOUNT];
   Real nddmc_scat; // scatterings the dwells stood for
   int64_t nddmc_cells; // diffusion cells on the block at the last build
@@ -795,6 +798,12 @@ public:
   void DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const;
   void DDMCFaceFactors(int i3, int i2, int i1, Real g[6]) const;
   bool DDMCPoleFace(int i2, int side) const;
+  //! the fluid's velocity in cell (i3,i2,i1) as the walk reads it: beta on the lab legs
+  //! and the Lorentz factor (in general relativity the coordinate drift u^i / u^t and
+  //! u^t); false, and nothing written, when the medium is at rest
+  bool DDMCCellVelocity(int i3, int i2, int i1, Real beta[3], Real &gam) const;
+  //! gamma beta along axis in cell (i3,i2,i1): the drift per unit comoving path
+  Real DDMCCellGammaBeta(int i3, int i2, int i1, int axis) const;
   //! what a face crossing of energy we in the direction sign along axis leaves in
   //! the cell: its flux, and the radiation force
   void DDMCHopDeposit(int type, int i3, int i2, int i1, int axis, Real sign, Real we,
