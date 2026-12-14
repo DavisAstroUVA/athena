@@ -63,15 +63,17 @@ enum DDMCLine {DDMC_LINE_NONE = 0, DDMC_LINE_LYA = 1};
 //! probabilities clamped at 1, conversions declined by the Kompaneets guards (Compton),
 //! walkers released because a dwell took their energy outside the table (Compton),
 //! emergences through a face to a block at another refinement level (a subset of the
-//! emergences), advective crossings and emergences, and on the frequency lattice the
+//! emergences), advective crossings and emergences, on the frequency lattice the
 //! hops between bins and the emergences through a frequency face (subsets of the hops
-//! and of the emergences)
+//! and of the emergences), and conversions declined and walkers released by the albedo
+//! floor
 enum DDMCCount {DDMC_CONVERT_FACE = 0, DDMC_CONVERT_BIRTH = 1, DDMC_RETURN = 2,
                 DDMC_EMERGED = 3, DDMC_RELEASE = 4, DDMC_DWELL = 5, DDMC_HOP = 6,
                 DDMC_HOP_BLOCK = 7, DDMC_STOP = 8, DDMC_PCLAMP = 9, DDMC_DECLINE = 10,
                 DDMC_RELEASE_ENERGY = 11, DDMC_EMERGED_JUMP = 12, DDMC_ADVECT = 13,
                 DDMC_EMERGED_ADVECT = 14, DDMC_HOP_FREQ = 15, DDMC_EMERGED_FREQ = 16,
-                DDMC_RETURN_FREQ = 17, NDDMCCOUNT = 18};
+                DDMC_RETURN_FREQ = 17, DDMC_DECLINE_ALBEDO = 18,
+                DDMC_RELEASE_ALBEDO = 19, NDDMCCOUNT = 20};
 //! why a MRW step declined: no usable frame; the domain too thin once the
 //! comoving extinction and the advection room are known; outside the Kompaneets
 //! description (theta, x theta, absorption, the table's x range); no time budget left
@@ -393,6 +395,10 @@ public:
   bool mrw_report; // report on MRW usage and success
   bool ddmc; // use DDMC acceleration
   Real ddmc_tau; // least Thomson depth across the smallest width of a diffusion cell
+  // least single-scattering albedo, scattering over scattering plus absorption at the
+  // photon's energy in the cell, at which a photon is a walker; below it a photon is
+  // absorbed before it has scattered enough for the diffusion closure to hold (0: off)
+  Real ddmc_albedo_min;
   DDMCEmergence ddmc_emergence;
   bool ddmc_report;
   // The frequency lattice of a resonance line (ddmc_line.cpp): one grid of comoving

@@ -157,6 +157,8 @@ public:
                        Real &lam);
   //! Compton: whether a photon of comoving energy e can walk in cell (i3,i2,i1)
   bool DDMCComptonOK(Real e, int i3, int i2, int i1);
+  //! whether the photon's albedo in cell (i3,i2,i1) reaches <ddmc> albedo_min
+  bool DDMCAlbedoOK(Photon *pphot, int ip, int i3, int i2, int i1);
   //! the photon's energy in the frame of its cell's fluid, the photon untouched
   Real DDMCComovingEnergy(Photon *pphot, int ip);
   //! convert walker to a transport photon

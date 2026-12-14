@@ -823,7 +823,8 @@ void PhotonPusher::DDMCConvert(Photon *pphot, int ip) {
 //! \brief a walker in a cell that is not a diffusion cell (the DDMC lattice was rebuilt
 //!        under it, or a block disagreed with its neighbour's ghost mask), or a Compton
 //!        walker whose energy a dwell took outside the table (energy), goes back to
-//!        transport at the cell's centre with an isotropic direction
+//!        transport where it is with an isotropic direction; DDMCWalk counts a release
+//!        by the albedo floor apart
 
 void PhotonPusher::DDMCRelease(Photon *pphot, MCRandom *pran, int ip, bool energy) {
   DDMCLeave(pphot, pran, ip);
@@ -1155,6 +1156,31 @@ bool PhotonPusher::DDMCComptonOK(Real e, int i3, int i2, int i1) {
 }
 
 //----------------------------------------------------------------------------------------
+//! \fn bool PhotonPusher::DDMCAlbedoOK(Photon *pphot, int ip, int i3, int i2, int i1)
+//! \brief whether the photon's single-scattering albedo at its energy in cell
+//!        (i3,i2,i1), scattering over scattering plus absorption, reaches <ddmc>
+//!        albedo_min.  The diffusion closure describes a photon only after several
+//!        scatterings; one absorbed before its first scattering streams, and as a
+//!        walker it would have to diffuse out of a cell it leaves directly as a photon.
+//!        Always true with the floor off.  The opacity functions read the photon's
+//!        cell, so the indices are lent to them
+
+bool PhotonPusher::DDMCAlbedoOK(Photon *pphot, int ip, int i3, int i2, int i1) {
+  if (!(pmy_mc->ddmc_albedo_min > 0.)) return true;
+  MonteCarloBlock *pmcb = pmy_mcb;
+  const int j1 = pphot->i1p[ip], j2 = pphot->i2p[ip], j3 = pphot->i3p[ip];
+  pphot->i1p[ip] = i1;
+  pphot->i2p[ip] = i2;
+  pphot->i3p[ip] = i3;
+  const Real kabs = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
+  const Real ksc = pmcb->ScatteringOpacity(pmcb, pphot, ip);
+  pphot->i1p[ip] = j1;
+  pphot->i2p[ip] = j2;
+  pphot->i3p[ip] = j3;
+  return ksc > 0. && ksc >= pmy_mc->ddmc_albedo_min*(ksc + kabs);
+}
+
+//----------------------------------------------------------------------------------------
 //! \fn Real PhotonPusher::DDMCRates(Photon *pphot, int ip, Real rate[6])
 //! \brief Six face leakage rates of the walker's cell and their sum.  The table
 //!        holds them for pure Thomson scattering; a walker that is absorbed as well, or
@@ -1228,6 +1254,13 @@ void PhotonPusher::DDMCWalk(Photon *pphot, MCRandom *pran, int ip) {
     const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
     if (!DDMCIsNode(i3, i2, i1, pphot->ep[ip])) {
       DDMCRelease(pphot, pran, ip);
+      break;
+    }
+    // a hop or a dwell has brought the walker to a cell or an energy at which its
+    // albedo is below the floor
+    if (!DDMCAlbedoOK(pphot, ip, i3, i2, i1)) {
+      DDMCLeave(pphot, pran, ip);
+      pmcb->nddmc[DDMC_RELEASE_ALBEDO]++;
       break;
     }
     Real rate[8];
@@ -1474,10 +1507,12 @@ bool PhotonPusher::DDMCBeforeFlight(Photon *pphot, MCRandom *pran, int ip, bool 
   if (first && pphot->ddmcp[ip] == 0 && pphot->taup[ip] < 0. && pphot->nscp[ip] > 0
       && DDMCIsNode(pphot->i3p[ip], pphot->i2p[ip], pphot->i1p[ip],
                     DDMCComovingEnergy(pphot, ip))) {
-    if (DDMCComptonOK(pphot->ep[ip], pphot->i3p[ip], pphot->i2p[ip], pphot->i1p[ip]))
-      DDMCConvert(pphot, ip);
-    else
+    if (!DDMCComptonOK(pphot->ep[ip], pphot->i3p[ip], pphot->i2p[ip], pphot->i1p[ip]))
       pmy_mcb->nddmc[DDMC_DECLINE]++;
+    else if (!DDMCAlbedoOK(pphot, ip, pphot->i3p[ip], pphot->i2p[ip], pphot->i1p[ip]))
+      pmy_mcb->nddmc[DDMC_DECLINE_ALBEDO]++;
+    else
+      DDMCConvert(pphot, ip);
   }
   if (pphot->ddmcp[ip] != 0) DDMCWalk(pphot, pran, ip);
   return pphot->statp[ip] == EVOLVING && pphot->ddmcp[ip] == 0;
@@ -1516,6 +1551,10 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
   if (pmcb->ddmc_cell(n3,n2,n1) == 0) return false;
   if (!DDMCComptonOK(pphot->ep[ip], n3, n2, n1)) {
     pmcb->nddmc[DDMC_DECLINE]++;  // crosses as a transport photon
+    return false;
+  }
+  if (!DDMCAlbedoOK(pphot, ip, n3, n2, n1)) {
+    pmcb->nddmc[DDMC_DECLINE_ALBEDO]++;
     return false;
   }
 

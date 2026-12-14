@@ -316,6 +316,8 @@ def write_athinput(args, filename):
                           f"emergence = {args.emergence}\nreport = true\n")
             if args.kgreens:
                 ddmc_lines += f"kgreens_file = {args.kgreens}\n"
+            if args.albedo_min > 0.:
+                ddmc_lines += f"albedo_min = {args.albedo_min}\n"
             line = ddmc_lines + "\n" + line
         if block == 'problem' and line.startswith('heabund') and args.beta:
             line += f"velocity = {args.beta}    # fluid velocity in units of c\n"
@@ -353,6 +355,9 @@ def parse_args(argv=None):
                          'against an analog run with --compare-to')
     ap.add_argument('--ddmc-tau', type=float, default=3.,
                     help='cell depth above which a cell is a diffusion cell')
+    ap.add_argument('--albedo-min', type=float, default=0.,
+                    help='<ddmc> albedo_min: a photon whose albedo at its energy in the '
+                         'cell is below it stays a transport photon')
     ap.add_argument('--emergence', default='asymptotic', choices=['asymptotic', 'isotropic'],
                     help='direction distribution of a walker emerging as a photon')
     ap.add_argument('--general-pusher', action='store_true',

@@ -491,9 +491,11 @@ change at a hop, and the interface test in the diffusion cell's frame.
 ### D5. Kerr-Schild and the general pusher; the XRB
 
 Status (2026-12-14): items 1 to 4 built, G1 and G2 passed, G3 measured (below: the
-Kerr-Schild transport passes against its flat control; the shell's free-free soft end
-exposes a limit of the lattice itself, left for decision); item 5 and gates G4 and G5
-open.  The constructor admits `<ddmc> enable` under the general
+Kerr-Schild transport passes against its flat control; the shell's free-free soft end is
+the lattice's residence excess in the boundary cell times the absorption there, the
+albedo floor `<ddmc> albedo_min` built and shown not to be its remedy, a margin of analog
+cells against the boundary measured as the remedy and left for decision); item 5 and
+gates G4 and G5 open.  The constructor admits `<ddmc> enable` under the general
 pusher in any spacetime and refuses it with polarization.
 
 What items 3 and 4 built.  `MonteCarloBlock::DDMCCellVelocity` and `DDMCCellGammaBeta`
@@ -667,32 +669,76 @@ the same in flat space: the lattice over-absorbs where free-free absorption domi
 extinction.  The escaping weight by band, lattice over analog (`binratio.py`), Thomson at
 r = 6 and r = 1000: 0.79 and 0.80 at 0.2 to 0.3 keV, 0.86 and 0.88 at 0.3 to 0.5, 0.97
 and 0.93 at 0.5 to 0.7, 0.97 at 0.7 to 1, 1.00 +- 0.01 above; the photon counts per band
-are equal (absorption by weight), the weight is not.  At 0.2 keV the free-free opacity is
-8 times the Thomson one (the shell is 7.4e4 cm thick at 1.2e-3 g/cm^3), the walker's
-albedo 0.1.  Where it comes from (`$TMPDIR/g3sph`, the same shell in flat spherical
-polar coordinates under `mc_sphere_isoth`, reflecting theta walls, legacy and general
-pusher, 5e5 photons): with the generator's mask leaving the outermost radial cell a
-transport cell, neither pusher's lattice shows a deficit (legacy 1.08 +- 0.05 and 0.99
-+- 0.02 in the two softest bands, general 1.06 and 0.97, total 0.989 and 0.978); with
-that cell admitted to the lattice, both do (legacy 0.92, 0.86, 0.93, general 0.95, 0.89,
-0.90 at 0.2 to 0.3, 0.3 to 0.5 and 0.5 to 0.7 keV, total 0.956).  So it is the lattice's
-treatment of a diffusion cell against an escape face for a photon whose albedo is well
-below 1: born there it flies once, converts, and must dwell before its emergence, which
-at this albedo costs chi_a c t of several absorption lengths, where the analog photon
-streams out in a flight or two.  The cell criterion counts the Thomson depth alone and
-the conversion asks only the Kompaneets guards.  Under Compton the same photons are
+are equal (absorption by weight), the weight is not.  The shell's albedo, from the code's free-free formula at its 6.1e20 electrons per cm^3
+and 1e7 K, is 0.79 at 0.2 keV, 0.90 at 0.3, 0.96 at 0.5, 0.98 at 0.7 and 0.993 at 1
+keV; the emitted photons (0.3 keV and up) all lie above 0.8.  Where the deficit comes
+from (`$TMPDIR/g3sph`, the same shell in flat spherical polar coordinates under
+`mc_sphere_isoth`, reflecting theta walls, legacy and general pusher, 5e5 photons): with
+the generator's mask leaving the outermost radial cell a transport cell, neither
+pusher's lattice shows a deficit (legacy 1.08 +- 0.05 and 0.99 +- 0.02 in the two
+softest bands, general 1.06 and 0.97, total 0.989 and 0.978); with that cell admitted
+to the lattice, both do (legacy 0.92, 0.86, 0.93, general 0.95, 0.89, 0.90 at 0.2 to
+0.3, 0.3 to 0.5 and 0.5 to 0.7 keV, total 0.956).  Under Compton the same photons are
 instead upscattered and the luminosity is conserved to 0.1 percent: 0.6 at 0.2 to 0.3
 keV, 1.03 at 2 to 5 keV, mean escaping energy 1.06.  The sphere tests never saw this
 because their source is monochromatic at x0 = 1 and their mask keeps the surface cells
 analog (the Cartesian sphere of G3's density run with free-free emission, `$TMPDIR/g3flat`,
-agrees with analog to 2 percent in every band).  Two remedies are open: a per-energy
-guard on the conversion and the face test, an albedo floor (`<ddmc> albedo_min`,
-scattering over total extinction; a photon below it is a transport photon in a diffusion
-cell, as a Compton photon outside the table is), whose threshold has the D2 lesson
-against it (a bound inside the thermal peak depleted the walkers' side by 6 percent) and
-so must sit below the peak; or a mask that keeps the layer of cells against an escape
-boundary analog, which costs the analog scatterings of that layer.  Both to be measured
-on this shell.  Left for decision.
+agrees with analog to 2 percent in every band).
+
+The albedo floor, built and measured (2026-12-14, `$TMPDIR/albedo`).  `<ddmc>
+albedo_min` (default 0, off; refused with `line = lya`): a photon whose
+single-scattering albedo at its energy in the cell, scattering over scattering plus
+absorption from the opacity functions with the cell's indices lent to them
+(`DDMCAlbedoOK`), is below the floor is not converted at a flight start or at a face
+(counted as declined, beside the Kompaneets guards), and a walker that a hop or a dwell
+brings to a cell or an energy below it is released where it is (counted apart); the
+report prints both counts.  The sphere driver takes `--albedo-min`.  Measured on the flat
+shell under both pushers against the same analog run: at 0.5 and 0.8 the floor declines
+nothing and the lists are bitwise with the floor off; at 0.95 it declines 1.25e7
+conversions (every scattering below 0.42 keV) and the 0.3 to 0.5 keV band rises from
+0.86 to 0.945 (the part of the band below the floor's energy) while 0.5 to 0.7 stays at
+0.92 and 0.7 to 1 at 0.97.  On the Kerr-Schild shell at 0.8 the Thomson bands are
+unchanged and the Compton 0.1 to 0.3 keV bands too (0.01 and 0.61).  On the Compton
+sphere of `sphere_compton.py` (free-free at the default radius, 100 000 photons) the
+floor at 0.8 and 0.95 declines nothing and the three lattice runs are identical; the
+driver's survival gate fails there for the analog run as well, since the free-free
+parameter 8.8e-6 absorbs nothing and the gate's error is the weight's zero variance,
+which is the driver's defect at negligible absorption and not the lattice's.
+
+So the deficit is not a low-albedo effect, and the floor is not its remedy.  The
+measured deficit per band is 2.5 to 4 times (1 - albedo) at a cell depth of 3.75 (0.14 at
+0.3 to 0.5 keV where 1 - albedo is 0.04, 0.07 at 0.5 to 0.7 where it is 0.017, 0.03 at
+0.7 to 1 where it is 0.007, the same under both pushers and in Kerr-Schild), and at a
+cell depth of 7.5 (the shell over 4 cells, `sph_leg_nx4`, against the same analog run) it
+is 7 to 20 times (1 - albedo): 0.69, 0.79, 0.88 and 0.94 in the four bands from 0.3 to
+1.5 keV.  That is absorption during the lattice's excess residence in the cell against
+the escape face: a photon that scatters near the face is moved to the cell's centre at
+its conversion and dwells at the diffusion rate, an excess path over the analog escaper
+that grows with the square of the cell depth, and the weight lost on it is (1 - albedo)
+times that path.  Without absorption the same excess is the 5 to 9 percent by which the
+edge cells' energy density is high, and it costs the luminosity nothing because every
+photon escapes in the end; with absorption it is a deficit in the escaping flux at every
+energy at which the boundary cell absorbs, 3 percent at an albedo of 0.99 for a cell
+3.75 deep and 12 percent for one 7.5 deep.  A floor would have to sit at 0.996 to hold
+it to 1 percent, which keeps the whole spectrum below kT analog, so the floor is kept
+only for its own regime, an albedo low enough that the analog photon is absorbed in a
+scattering or two, where it costs nothing and is exact; it does not touch the shell.
+The remedy the measurement supports is a margin: the cell against an escape boundary
+is not a diffusion cell.  With the outermost cell analog the shell is right at a depth of
+3.75 (above) and at 7.5 (`sph_leg_nx4_margin`: 0.99, 0.98, 0.995 at 0.3 to 1 keV; the
+hard bands are 2.5 to 4 percent low there with the photon counts 2 percent low, the
+lattice absorbing more at the inner absorbing face than analog at 4 cells across, the
+coarse lattice's own discretization and not a free-free effect).  A margin key is not
+built; whether it is a fixed one-cell margin against escape and absorbing boundaries
+(`<ddmc> margin`), or the generator's mask as the sphere tests use it, is the decision.
+Under Compton a third mechanism remains in the 0.1 to 0.3 keV bands (0.01 and 0.6, the
+emitted spectrum starting at 0.3 keV): the analog escapers there are photons
+downscattered on their last scatterings before escape, and the dwell draws its energy
+with the table's survival averaged over the whole dwell, so the walker that reaches a low
+energy at the end of a dwell carries the absorption of a walker that spent the dwell
+there.  The floor does not reach it (the Kompaneets guard already declines those
+photons); it is small in the luminosity (the bands hold 1 percent of the photons) and
+is recorded, not pursued.
 
 Found on the way, on the G2 sphere (flat spherical polar, the moments of `$TMPDIR/g2m`):
 the general pusher's lattice is 4 to 8 percent low in energy density in the three

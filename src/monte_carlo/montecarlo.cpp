@@ -244,6 +244,7 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
   // discrete diffusion; its checks against the other choices follow the scattering
   ddmc = pin->GetOrAddBoolean("ddmc","enable",false);
   ddmc_tau = pin->GetOrAddReal("ddmc","tau",3.);
+  ddmc_albedo_min = pin->GetOrAddReal("ddmc","albedo_min",0.);
   {
     std::string rb = pin->GetOrAddString("ddmc","emergence","asymptotic");
     if (rb == "asymptotic") {
@@ -339,6 +340,18 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
           << "<ddmc> tau = " << ddmc_tau
           << "; the conversion probability exceeds 1 below "
           << "a cell depth of 1.9, so the threshold must be at least 2" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (!(ddmc_albedo_min >= 0. && ddmc_albedo_min < 1.)) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> albedo_min = " << ddmc_albedo_min
+          << " must lie in [0, 1)" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (ddmc_albedo_min > 0. && ddmc_line != DDMC_LINE_NONE) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> albedo_min applies to the grey lattice, not to line = lya"
+          << std::endl;
       ATHENA_ERROR(msg);
     }
   }
@@ -1885,6 +1898,10 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
         if (scattering_meth == SCATCOMP)
           std::cout << "; Kompaneets guards declined " << nddmc[DDMC_DECLINE]
                     << " conversions and released " << nddmc[DDMC_RELEASE_ENERGY]
+                    << " walkers";
+        if (ddmc_albedo_min > 0.)
+          std::cout << "; albedo floor declined " << nddmc[DDMC_DECLINE_ALBEDO]
+                    << " conversions and released " << nddmc[DDMC_RELEASE_ALBEDO]
                     << " walkers";
         std::cout << std::endl;
       }
