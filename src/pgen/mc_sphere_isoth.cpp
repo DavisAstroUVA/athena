@@ -15,6 +15,7 @@
 // C++ headers
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -44,6 +45,9 @@ namespace {
   bool srcdist,tnorm,planckdist;
   Real logemin, logemax;
   Real tau_rho_; // the sphere's density
+  // spherical polar coordinates: the medium fills r < radius from the inner edge of the
+  // mesh, where a shell behind the reflecting inner boundary stands for the point source
+  bool spherical_;
 
   // function headers
   void SphericalEscape(MonteCarloBlock *pmcb, Photon *phot, PhotonPusher *ppusher, int ip);
@@ -77,6 +81,14 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
     ATHENA_ERROR(msg);
   }
   const bool homologous = (profile == "homologous");
+  const bool spherical = (std::strcmp(COORDINATE_SYSTEM, "spherical_polar") == 0);
+  if (spherical && GENERAL_RELATIVITY) {
+    std::stringstream msg;
+    msg << "### FATAL ERROR in ProblemGenerator" << std::endl
+        << "mc_sphere_isoth runs in spherical polar coordinates in flat spacetime only"
+        << std::endl;
+    ATHENA_ERROR(msg);
+  }
   Real gamma = peos->GetGamma();
   // the velocity as a fraction of c, for the four-velocity of a relativistic build
   const Real beta0 = vel;
@@ -128,15 +140,30 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   for (int k=ks; k<=ke; k++) {
     for (int j=js; j<=je; j++) {
       for (int i=is; i<=ie; i++) {
-        Real r = std::sqrt(SQR(pcoord->x1v(i)) + SQR(pcoord->x2v(j)) + SQR(pcoord->x3v(k)));
+        Real r = spherical ? pcoord->x1v(i)
+                 : std::sqrt(SQR(pcoord->x1v(i)) + SQR(pcoord->x2v(j))
+                             + SQR(pcoord->x3v(k)));
         const bool inside = (r < rad0);
         Real rhoc = inside ? rho : rho*floor_frac;
         phydro->u(IDN,k,j,i) = rhoc;
+        // in spherical polar coordinates the momenta are on the orthonormal legs: the
+        // expansion is radial, the uniform flow along z has r and theta components
         if (homologous) {
           const Real f = inside ? rhoc*vel/rad0 : 0.0;
-          phydro->u(IM1,k,j,i) = f*pcoord->x1v(i);
-          phydro->u(IM2,k,j,i) = f*pcoord->x2v(j);
-          phydro->u(IM3,k,j,i) = f*pcoord->x3v(k);
+          if (spherical) {
+            phydro->u(IM1,k,j,i) = f*r;
+            phydro->u(IM2,k,j,i) = 0.0;
+            phydro->u(IM3,k,j,i) = 0.0;
+          } else {
+            phydro->u(IM1,k,j,i) = f*pcoord->x1v(i);
+            phydro->u(IM2,k,j,i) = f*pcoord->x2v(j);
+            phydro->u(IM3,k,j,i) = f*pcoord->x3v(k);
+          }
+        } else if (spherical) {
+          const Real th = pcoord->x2v(j);
+          phydro->u(IM1,k,j,i) = inside ? rhoc*vel*std::cos(th) : 0.0;
+          phydro->u(IM2,k,j,i) = inside ? -rhoc*vel*std::sin(th) : 0.0;
+          phydro->u(IM3,k,j,i) = 0.0;
         } else {
           phydro->u(IM1,k,j,i) = 0.0;
           phydro->u(IM2,k,j,i) = 0.0;
@@ -198,6 +225,14 @@ void MonteCarloBlock::MonteCarloProblemGenerator(ParameterInput *pin) {
   srcdist =pin->GetOrAddBoolean("problem","srcdist",false);
   rad0 = pin->GetReal("problem","radius");
   time0 = pin->GetOrAddReal("problem","time",-1.);
+  spherical_ = (std::strcmp(COORDINATE_SYSTEM, "spherical_polar") == 0);
+  if (spherical_ && (srcdist || time0 > 0.)) {
+    std::stringstream msg;
+    msg << "### FATAL ERROR in MonteCarloProblemGenerator" << std::endl
+        << "srcdist and time are not available in spherical polar coordinates"
+        << std::endl;
+    ATHENA_ERROR(msg);
+  }
   {
     Real heabund = pin->GetOrAddReal("problem","heabund",0.09);
     Real mp = 1.6726e-24;
@@ -247,13 +282,23 @@ void MonteCarloBlock::MonteCarloProblemGenerator(ParameterInput *pin) {
     if ((0. > pcoord->x3f(i)) && (0. <= pcoord->x3f(i+1)))
       i3start = i;
   }
-  const bool has_origin = (i1start >= 0) && (i2start >= 0) && (i3start >= 0);
+  bool has_origin = (i1start >= 0) && (i2start >= 0) && (i3start >= 0);
+  // in spherical polar coordinates the source is the shell at the inner edge of the
+  // mesh, shared among the blocks there by solid angle
+  Real share = 1.;
+  if (spherical_) {
+    const Real r_in = pmy_block->pmy_mesh->mesh_size.x1min;
+    has_origin = (pcoord->x1f(is) <= r_in + 1.e-12*std::abs(r_in));
+    share = 0.5*(std::cos(pcoord->x2f(js)) - std::cos(pcoord->x2f(je+1)))
+            *(pcoord->x3f(ke+1) - pcoord->x3f(ks))/(2.*PI);
+  }
 
   // With no emission function the block has to be given its photon count; the point
   // source goes to the block holding the origin.  Free-free emission uses the standard
   // per-cell emission array, which is already zero (to the floor) outside the sphere.
   if (pmy_mc->emission_flag == EMISNONE)
-    nphremain = has_origin ? pin->GetInteger64("montecarlo","nphot") : 0;
+    nphremain = has_origin ? static_cast<int64_t>(std::llround(
+                    share*static_cast<Real>(pin->GetInteger64("montecarlo","nphot")))) : 0;
 
   // The random-walk step and the DDMC lattice are for cells wholly inside the
   // sphere: a cell the escape surface cuts is not the uniform medium either assumes.
@@ -264,11 +309,15 @@ void MonteCarloBlock::MonteCarloProblemGenerator(ParameterInput *pin) {
       for (int j=0; j<accel_mask.GetDim2(); j++) {
         for (int i=0; i<accel_mask.GetDim1(); i++) {
           Real rmax = 0.;
-          for (int c=0; c<8; c++) {
-            Real x = (c & 1) ? pcoord->x1f(i+1) : pcoord->x1f(i);
-            Real y = (c & 2) ? pcoord->x2f(j+1) : pcoord->x2f(j);
-            Real z = (c & 4) ? pcoord->x3f(k+1) : pcoord->x3f(k);
-            rmax = std::max(rmax, std::sqrt(x*x + y*y + z*z));
+          if (spherical_) {
+            rmax = pcoord->x1f(i+1);
+          } else {
+            for (int c=0; c<8; c++) {
+              Real x = (c & 1) ? pcoord->x1f(i+1) : pcoord->x1f(i);
+              Real y = (c & 2) ? pcoord->x2f(j+1) : pcoord->x2f(j);
+              Real z = (c & 4) ? pcoord->x3f(k+1) : pcoord->x3f(k);
+              rmax = std::max(rmax, std::sqrt(x*x + y*y + z*z));
+            }
           }
           accel_mask(k,j,i) = (rmax < rad0) ? 1 : 0;
         }
@@ -314,13 +363,23 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
   // and not kept from the problem generator, which runs for every block and would
   // leave the last block's values
   int i1origin = -1, i2origin = -1, i3origin = -1;
-  if (pmy_mc->emission_flag == EMISNONE) {
+  if (pmy_mc->emission_flag == EMISNONE && spherical_) {
+    // the shell at the inner edge: the first radial cell, the angular cell per photon
+    const Real r_in = pmy_block->pmy_mesh->mesh_size.x1min;
+    if (pcoord->x1f(is) <= r_in + 1.e-12*std::abs(r_in)) {
+      i1origin = is;
+      i2origin = js;
+      i3origin = ks;
+    }
+  } else if (pmy_mc->emission_flag == EMISNONE) {
     for (int i=is; i<=ie; i++)
       if ((0. > pcoord->x1f(i)) && (0. <= pcoord->x1f(i+1))) i1origin = i;
     for (int j=js; j<=je; j++)
       if ((0. > pcoord->x2f(j)) && (0. <= pcoord->x2f(j+1))) i2origin = j;
     for (int k=ks; k<=ke; k++)
       if ((0. > pcoord->x3f(k)) && (0. <= pcoord->x3f(k+1))) i3origin = k;
+  }
+  if (pmy_mc->emission_flag == EMISNONE) {
     if (ipe >= ips && (i1origin < 0 || i2origin < 0 || i3origin < 0)) {
       std::stringstream msg;
       msg << "### FATAL ERROR in MonteCarloBlock::InitializePhoton" << std::endl
@@ -374,7 +433,25 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
       // below now divides by c explicitly instead of stashing 1/c in k0p.
 
       // Get initial position of photon
-      if (srcdist) {
+      if (spherical_) {
+        // on the shell a hair inside the inner edge, uniform over the block's part of
+        // it; the direction above is isotropic on the orthonormal legs, and the
+        // reflecting boundary returns the inward half
+        const Real cmax = std::cos(pcoord->x2f(js)), cmin = std::cos(pcoord->x2f(je+1));
+        const Real th = std::acos(cmin + (cmax - cmin)*pran->uniform());
+        const Real ph = pcoord->x3f(ks) + (pcoord->x3f(ke+1) - pcoord->x3f(ks))
+                                          *pran->uniform();
+        pphot->x1p[ip] = pcoord->x1f(is) + 1.e-6*(pcoord->x1f(is+1) - pcoord->x1f(is));
+        pphot->x2p[ip] = std::min(std::max(th, pcoord->x2f(js)), pcoord->x2f(je+1));
+        pphot->x3p[ip] = std::min(std::max(ph, pcoord->x3f(ks)), pcoord->x3f(ke+1));
+        pphot->x0p[ip] = 0.; //time
+        pphot->i2p[ip] = je;
+        for (int j=js; j<=je; j++)
+          if (pphot->x2p[ip] < pcoord->x2f(j+1)) { pphot->i2p[ip] = j; break; }
+        pphot->i3p[ip] = ke;
+        for (int k=ks; k<=ke; k++)
+          if (pphot->x3p[ip] < pcoord->x3f(k+1)) { pphot->i3p[ip] = k; break; }
+      } else if (srcdist) {
         // Model an exponential weight time distribuion
         Real x = pran->uniform();
         while (x <= 0.)
@@ -452,18 +529,25 @@ void SphericalEscape(MonteCarloBlock *pmcb, Photon *pphot, PhotonPusher *ppusher
   pphot->user[2][ip] += ppusher->dl;
 
   // First check radius condition
-  Real r = sqrt(SQR(pphot->x1p[ip])+SQR(pphot->x2p[ip])+SQR(pphot->x3p[ip]));
+  Real r = spherical_ ? pphot->x1p[ip]
+           : sqrt(SQR(pphot->x1p[ip])+SQR(pphot->x2p[ip])+SQR(pphot->x3p[ip]));
   if (r >= rad0) {
     // Back the photon up to the sphere along its direction; the pushers advance x0p by
     // the path length, so the correction is a length too.  The general pusher's k
-    // carries the energy, so it is normalized here.
+    // carries the energy, so it is normalized here.  In spherical polar coordinates the
+    // surface is the outer boundary of the mesh and the overshoot a hair, so the
+    // photon is put on the surface
     Real dr = r-rad0;
-    Real kn = sqrt(SQR(pphot->k1p[ip])+SQR(pphot->k2p[ip])+SQR(pphot->k3p[ip]));
     pphot->x0p[ip] -= dr;
     pphot->user[2][ip] -= dr;
-    pphot->x1p[ip] -= pphot->k1p[ip]/kn*dr;
-    pphot->x2p[ip] -= pphot->k2p[ip]/kn*dr;
-    pphot->x3p[ip] -= pphot->k3p[ip]/kn*dr;
+    if (spherical_) {
+      pphot->x1p[ip] = rad0;
+    } else {
+      Real kn = sqrt(SQR(pphot->k1p[ip])+SQR(pphot->k2p[ip])+SQR(pphot->k3p[ip]));
+      pphot->x1p[ip] -= pphot->k1p[ip]/kn*dr;
+      pphot->x2p[ip] -= pphot->k2p[ip]/kn*dr;
+      pphot->x3p[ip] -= pphot->k3p[ip]/kn*dr;
+    }
 
     pphot->user[1][ip] = pphot->nscp[ip];
     pphot->statp[ip] = ESCAPED;

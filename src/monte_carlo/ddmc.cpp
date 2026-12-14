@@ -63,6 +63,7 @@
 #include "photon.hpp"
 #include "photon_frames.hpp"
 #include "photonpusher.hpp"
+#include "tetrad.hpp"
 
 namespace {
 
@@ -120,9 +121,13 @@ Real DriftMove(Real gb, Real grad, Real u0, Real ct) {
 //! \fn void MonteCarloBlock::DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const
 //! \brief the widths of a cell along its three coordinate directions at its centre, in
 //!        code length; a spherical-polar cell is the box dr x r dtheta x r sin(theta)
-//!        dphi
+//!        dphi.  Under the general pusher the proper depths the build stored
 
 void MonteCarloBlock::DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const {
+  if (pmy_mc->general_pusher_flag) {
+    for (int a=0; a<3; ++a) W[a] = ddmc_rate(DDMC_RATE_W + a, i3, i2, i1)/l_cgs;
+    return;
+  }
   W[0] = pcoord->x1f(i1+1) - pcoord->x1f(i1);
   W[1] = pcoord->x2f(i2+1) - pcoord->x2f(i2);
   W[2] = pcoord->x3f(i3+1) - pcoord->x3f(i3);
@@ -143,6 +148,10 @@ void MonteCarloBlock::DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const {
 //!        theta face on the axis of no area)
 
 void MonteCarloBlock::DDMCFaceFactors(int i3, int i2, int i1, Real g[6]) const {
+  if (pmy_mc->general_pusher_flag) {
+    for (int f=0; f<6; ++f) g[f] = ddmc_rate(DDMC_RATE_G + f, i3, i2, i1);
+    return;
+  }
   for (int f=0; f<6; ++f) g[f] = 1.;
   if (topology != MCTOPO_SPHERICAL) return;
   const Real r0 = pcoord->x1f(i1), r1 = pcoord->x1f(i1+1);
@@ -160,6 +169,92 @@ void MonteCarloBlock::DDMCFaceFactors(int i3, int i2, int i1, Real g[6]) const {
   g[3] = ar*std::sin(t1)*rc*dth/(vr*vth);
   g[4] = ar*dth*rc*std::sin(thc)/(vr*vth);
   g[5] = g[4];
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn void MonteCarloBlock::DDMCCellGeometry(int i3, int i2, int i1, Real W[3],
+//!                                           Real G[6], Real ucon[4], Real &gam_tet,
+//!                                           Real beta_tet[3]) const
+//! \brief the general pusher's cell as the lattice sees it: lengths, areas and the volume
+//!        are the normal observer's proper ones at the cell's centre and face centres,
+//!        from the spatial metric; the fluid's four-velocity is carried onto that
+//!        observer's tetrad.  In flat spacetime vel holds (gamma, gamma beta^i) on the
+//!        local orthonormal legs and is taken to coordinate components with the static
+//!        tetrad, as the random walk's frame does
+
+void MonteCarloBlock::DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real G[6],
+                                       Real ucon[4], Real &gam_tet,
+                                       Real beta_tet[3]) const {
+  const Real lo[3] = {pcoord->x1f(i1), pcoord->x2f(i2), pcoord->x3f(i3)};
+  const Real hi[3] = {pcoord->x1f(i1+1), pcoord->x2f(i2+1), pcoord->x3f(i3+1)};
+  const Real dx[3] = {hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]};
+  Real xc[4] = {0., 0.5*(lo[0] + hi[0]), 0.5*(lo[1] + hi[1]), 0.5*(lo[2] + hi[2])};
+  Real gcov[4][4], gcon[4][4], ncon[4], econ[4][4], ecov[4][4];
+  pcoord->MetricAndInverse(xc, gcov, gcon);
+  // the proper volume, sqrt of the determinant of the spatial metric
+  const Real det3 = gcov[1][1]*(gcov[2][2]*gcov[3][3] - gcov[2][3]*gcov[3][2])
+                  - gcov[1][2]*(gcov[2][1]*gcov[3][3] - gcov[2][3]*gcov[3][1])
+                  + gcov[1][3]*(gcov[2][1]*gcov[3][2] - gcov[2][2]*gcov[3][1]);
+  const Real vol = std::sqrt(std::max(det3, 0.))*dx[0]*dx[1]*dx[2];
+  // the proper area of each face from the induced metric at its centre
+  Real area[6];
+  for (int a=0; a<3; ++a) {
+    const int b = (a + 1) % 3, c = (a + 2) % 3;
+    for (int side=0; side<2; ++side) {
+      Real xf[4] = {xc[0], xc[1], xc[2], xc[3]};
+      xf[a+1] = side ? hi[a] : lo[a];
+      Real gf[4][4];
+      pcoord->Metric(xf, gf);
+      const Real det2 = gf[b+1][b+1]*gf[c+1][c+1] - gf[b+1][c+1]*gf[c+1][b+1];
+      area[2*a + side] = std::sqrt(std::max(det2, 0.))*dx[b]*dx[c];
+    }
+    // the depth along the axis and the face factors (A_f W_a / V)
+    const Real amean = 0.5*(area[2*a] + area[2*a+1]);
+    W[a] = (amean > 0.) ? vol/amean : 0.;
+    for (int side=0; side<2; ++side)
+      G[2*a + side] = (vol > 0.) ? area[2*a + side]*W[a]/vol : 0.;
+  }
+  // the fluid against the normal observer
+  if (!NormalObserver(gcon, ncon)) {
+    std::stringstream msg;
+    msg << "### FATAL ERROR in MonteCarloBlock::DDMCCellGeometry" << std::endl
+        << "no normal observer at cell (" << i1 << "," << i2 << "," << i3 << ")"
+        << std::endl;
+    ATHENA_ERROR(msg);
+  }
+  ConstructTetrad(ncon, gcov, econ, ecov);
+  if (GENERAL_RELATIVITY) {
+    FluidFourVelocity(xc, i3, i2, i1, ucon);
+  } else if (boosts && vel.GetSize() > 0) {
+    Real tet[4][4];
+    pcoord->Tetrad(xc, tet);
+    for (int j=0; j<4; ++j) {
+      ucon[j] = 0.;
+      for (int a=0; a<4; ++a) ucon[j] += tet[j][a]*vel(i3,i2,i1,a);
+    }
+  } else {
+    for (int j=0; j<4; ++j) ucon[j] = ncon[j];
+  }
+  Real ut[4];
+  CoordinateToTetrad(ucon, ut, ecov);
+  gam_tet = ut[0];
+  for (int a=0; a<3; ++a) beta_tet[a] = ut[a+1]/ut[0];
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn bool MonteCarloBlock::DDMCCellTetradVelocity(int i3, int i2, int i1,
+//!                                                 Real beta[3], Real &gam) const
+//! \brief the fluid velocity of cell (i3,i2,i1) for the moments; see montecarlo.hpp
+
+bool MonteCarloBlock::DDMCCellTetradVelocity(int i3, int i2, int i1, Real beta[3],
+                                             Real &gam) const {
+  if (GENERAL_RELATIVITY) {
+    if (!boosts) return false;
+    gam = ddmc_rate(DDMC_RATE_GT, i3, i2, i1);
+    for (int m=0; m<3; ++m) beta[m] = ddmc_rate(DDMC_RATE_BT + m, i3, i2, i1);
+    return true;
+  }
+  return DDMCCellVelocity(i3, i2, i1, beta, gam);
 }
 
 //----------------------------------------------------------------------------------------
@@ -259,6 +354,7 @@ void MonteCarloBlock::BuildDDMCRates() {
   const bool use_mask = (accel_mask.GetSize() > 0);
   const bool active2 = (nx2 > 1), active3 = (nx3 > 1);
   const bool line = (pmy_mc->ddmc_line != DDMC_LINE_NONE);
+  const bool general = pmy_mc->general_pusher_flag;
   const int core = pmy_mc->ddmc_line_nwing + 1;
   int64_t ncell = 0, ncell_jump = 0, nnode = 0, ncore_partial = 0;
   Real edge_sum = 0.;
@@ -269,18 +365,26 @@ void MonteCarloBlock::BuildDDMCRates() {
       const int ox2 = (j < js) ? -1 : (j > je) ? 1 : 0;
       for (int i=0; i<nc1; ++i) {
         const int ox1 = (i < is) ? -1 : (i > ie) ? 1 : 0;
-        if (GENERAL_RELATIVITY) {
-          // the fluid's coordinate four-velocity and sqrt(-g) at the cell's centre, for
-          // the walk's drift, time and expansion; over the ghosts, which a drift or an
-          // advective crossing reads
-          Real x[4] = {0., 0.5*(pcoord->x1f(i) + pcoord->x1f(i+1)),
-                       0.5*(pcoord->x2f(j) + pcoord->x2f(j+1)),
-                       0.5*(pcoord->x3f(k) + pcoord->x3f(k+1))};
-          Real u[4], gcov[4][4];
-          FluidFourVelocity(x, k, j, i, u);
-          for (int m=0; m<4; ++m) ddmc_rate(DDMC_RATE_U + m, k, j, i) = u[m];
-          pcoord->Metric(x, gcov);
-          ddmc_rate(DDMC_RATE_SQRTG, k, j, i) = std::sqrt(-MetricDeterminant(gcov));
+        if (general) {
+          // the cell's proper geometry and the fluid's frame at its centre, over the
+          // ghosts, which a neighbour's rate, a drift or an advective crossing reads;
+          // in general relativity the coordinate four-velocity for the walk's drift,
+          // time and expansion, and sqrt(-g) for the expansion
+          Real W[3], G[6], u[4], gt, bt[3];
+          DDMCCellGeometry(k, j, i, W, G, u, gt, bt);
+          for (int a=0; a<3; ++a) ddmc_rate(DDMC_RATE_W + a, k, j, i) = W[a]*l_cgs;
+          for (int f=0; f<6; ++f) ddmc_rate(DDMC_RATE_G + f, k, j, i) = G[f];
+          ddmc_rate(DDMC_RATE_GT, k, j, i) = gt;
+          for (int m=0; m<3; ++m) ddmc_rate(DDMC_RATE_BT + m, k, j, i) = bt[m];
+          if (GENERAL_RELATIVITY) {
+            Real x[4] = {0., 0.5*(pcoord->x1f(i) + pcoord->x1f(i+1)),
+                         0.5*(pcoord->x2f(j) + pcoord->x2f(j+1)),
+                         0.5*(pcoord->x3f(k) + pcoord->x3f(k+1))};
+            Real gcov[4][4];
+            for (int m=0; m<4; ++m) ddmc_rate(DDMC_RATE_U + m, k, j, i) = u[m];
+            pcoord->Metric(x, gcov);
+            ddmc_rate(DDMC_RATE_SQRTG, k, j, i) = std::sqrt(-MetricDeterminant(gcov));
+          }
         }
         bool real = true;
         if (ox1 != 0 || ox2 != 0 || ox3 != 0) {
@@ -329,7 +433,10 @@ void MonteCarloBlock::BuildDDMCRates() {
   for (int k=ks; k<=ke; ++k) {
     for (int j=js; j<=je; ++j) {
       for (int i=is; i<=ie; ++i) {
-        for (int n=0; n<DDMC_RATE_U; ++n) ddmc_rate(n,k,j,i) = 0.;
+        // the widths of the general pusher's table came from the build above
+        for (int n=0; n<(general ? DDMC_RATE_W : DDMC_RATE_U); ++n)
+          ddmc_rate(n,k,j,i) = 0.;
+        ddmc_rate(DDMC_RATE_DIV,k,j,i) = 0.;
         ddmc_jump(k,j,i) = 0;
         if (ddmc_cell(k,j,i) == 0) continue;
         ++ncell;
@@ -347,8 +454,9 @@ void MonteCarloBlock::BuildDDMCRates() {
         DDMCFaceFactors(k, j, i, G);
         Real total = 0.;
         for (int axis=0; axis<3; ++axis) {
-          const Real wc = W[axis]*l_cgs;
-          ddmc_rate(DDMC_RATE_W + axis, k, j, i) = wc;
+          const Real wc = general ? ddmc_rate(DDMC_RATE_W + axis, k, j, i)
+                                  : W[axis]*l_cgs;
+          if (!general) ddmc_rate(DDMC_RATE_W + axis, k, j, i) = wc;
           if ((axis == 1 && !active2) || (axis == 2 && !active3)) continue;
           for (int side=0; side<2; ++side) {
             const int di = (axis == 0) ? (side ? 1 : -1) : 0;
@@ -466,7 +574,7 @@ void MonteCarloBlock::DDMCHopDeposit(int type, int i3, int i2, int i1, int axis,
   if (call_moments && mom_flag_lab) {
     moments(type, MCIFR1 + axis, i3, i2, i1) += fx;
     Real beta[3], gam;
-    if (DDMCCellVelocity(i3, i2, i1, beta, gam)) {
+    if (DDMCCellTetradVelocity(i3, i2, i1, beta, gam)) {
       const Real c = MCConstants::c_cgs;
       moments(type, MCIER, i3, i2, i1) += 2.*beta[axis]*fx/c;
       for (int b=0; b<3; ++b) {
@@ -1016,7 +1124,7 @@ void PhotonPusher::DDMCWalk(Photon *pphot, MCRandom *pran, int ip) {
       DDMCRelease(pphot, pran, ip);
       break;
     }
-    // the fluid's velocity on the lab legs, for the moments and the time
+    // the fluid's velocity for the drift and the time
     Real beta[3] = {0., 0., 0.};
     Real gam = 1.;
     const bool moving = pmcb->DDMCCellVelocity(i3, i2, i1, beta, gam);
@@ -1130,8 +1238,12 @@ void PhotonPusher::DDMCWalk(Photon *pphot, MCRandom *pran, int ip) {
     const Real tau_abs = (surv < 1.) ? -std::log(std::max(surv, 1.e-300)) : 0.;
     const Real fsurv = (tau_abs > 1.e-6) ? (1. - surv)/tau_abs : 1.;
     if (pmcb->call_moments) {
+      // the dwell's isotropic field, seen by the normal observer
+      Real bt[3] = {0., 0., 0.};
+      Real gt = 1.;
+      pmcb->DDMCCellTetradVelocity(i3, i2, i1, bt, gt);
       pphot->wp[ip] = w0*fsurv;
-      pmcb->UpdateMomentsMRW(pphot, ct, 0.5*(e0 + pphot->ep[ip]), beta, gam, ip);
+      pmcb->UpdateMomentsMRW(pphot, ct, 0.5*(e0 + pphot->ep[ip]), bt, gt, ip);
       pphot->wp[ip] = w0;
     }
     if (absm == ABSPROB) {

@@ -490,8 +490,8 @@ change at a hop, and the interface test in the diffusion cell's frame.
 
 ### D5. Kerr-Schild and the general pusher; the XRB
 
-Status (2026-12-13): items 3 and 4 built and G1 passed (below); items 1, 2 and 5 and
-gates G2 to G5 open.  The constructor admits `<ddmc> enable` under the general pusher
+Status (2026-12-13): items 1, 3 and 4 built, G1 and G2 passed (below); items 2 and 5
+and gates G3 to G5 open.  The constructor admits `<ddmc> enable` under the general pusher
 in flat spacetime only (a `-g` build must be `--coord=minkowski`) and refuses it with
 polarization.
 
@@ -538,6 +538,44 @@ stale value; it now holds the step's lab path, `step` times the energy, and the 
 work of a step runs before the face test, as in the Cartesian pusher, so a converting
 step is counted.  One scattering in 2e6 of a general-pusher lattice run falls in a floor
 cell outside the sphere; not pursued.
+
+What item 1 built.  Under the general pusher the rate table holds the cell geometry
+(`DDMC_NRATE` is 26 slots there, `DDMC_NRATE_LEGACY` 11 otherwise): `DDMCCellGeometry`
+takes the metric at the cell centre, the proper volume sqrt(det gamma_ij) dx1 dx2 dx3,
+the proper area of each face from the induced 2-metric at the face centre, the depth
+along an axis as the volume over the mean of its two face areas (`DDMC_RATE_W`, in cm)
+and the face factor A_f W_a / V (`DDMC_RATE_G`), and from the normal observer's tetrad
+there the fluid's gamma and beta on the legs (`DDMC_RATE_GT`, `DDMC_RATE_BT`; in a flat
+build `vel` through the coordinate tetrad, as `MRWFrame` forms it).  `DDMCCellWidths` and
+`DDMCFaceFactors` read those slots under the general pusher and keep their formulas under
+the legacy pushers, so the rate of a face is 2 A_f / (3 V (chi_c Delta_c + chi_n
+Delta_n)) in both forms; `DDMCCellTetradVelocity` is the velocity the dwell's moments and
+the hop deposit take, the coordinate drift unchanged.
+
+G2 (2026-12-13, `inputs/mc/athinput.sphere_compton_sph`: the sphere in flat spherical
+polar coordinates, 16 radial cells from 5e8 to 1e10 cm, 12 in theta between reflecting
+walls at 0.2 and pi - 0.2, 4 in phi, Compton at theta 2e-3 and tau 60, the source a
+shell behind the reflecting inner edge; one binary, the legacy spherical pusher against
+`general_pusher = true` at `stepsize` 0.2, 4e4 photons).  All four runs pass
+`sphere_compton.py` against the Green's function.  Lattice against lattice: max CDF
+difference 0.8 (spectrum) and 0.9 (escape path) times the two-sample Kolmogorov scale,
+mean escaping energy ratio 1.0024; each lattice against its own analog run 1.3 and 1.6
+(legacy, energy ratio 0.9946) and 0.9 and 0.7 (general, 0.9985).  Cost: analog 80 s
+legacy against 185 s general, lattice 18 s against 35 s.  Found on the way, in the
+legacy spherical pusher: a reflecting Monte Carlo boundary did not reflect.  The boundary
+function flips a spherical component of the direction, and the pusher then overwrote
+all three from its unchanged Cartesian copy, so a photon at a reflecting wall was turned
+and turned back forever (21 million steps into one flight when caught; every earlier
+spherical-polar input had its transport photons at escape or periodic boundaries only).
+The pusher now brings the spherical components to the face before a crossing that leaves
+the block, and after it the Cartesian direction follows them when the boundary function
+changed them; a crossing inside the block is bitwise what it was.  The Lyman alpha
+sphere in spherical polar coordinates, whose inner edge and theta walls reflect, passes
+its moving check against analog with the fix (`lya_lattice.py --checks moving
+--geometry-moving rsphere`: 0.6 to 1.5 Kolmogorov scales at 1, 3 and 10 Doppler widths,
+the red fractions within 2.2 sigma).  One photon in 4e4 of
+the legacy analog run arrives from a block exchange with phi exactly 2 pi and is
+destroyed as off the block; not pursued.
 
 What the survey found.  The walk is nearer covariant than the sketch above assumed.
 The lab time of a dwell, `gam * ct`, and the drift, `gam * beta * ct`, are `u^t ct`

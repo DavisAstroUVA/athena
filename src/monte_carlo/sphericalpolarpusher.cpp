@@ -389,6 +389,35 @@ void SphericalPolarPusher::Move(Photon *pphot, int ips, int ipe) {
             kz = kr*cth - kth*sth;
             continue;
           }
+          // A crossing out of the block hands the photon to a boundary function, which
+          // acts on the spherical components: they are brought to the face first, and a
+          // function that turns the photon (a reflection) leaves them changed, so the
+          // Cartesian direction then follows them.  After every other crossing the
+          // Cartesian direction is unchanged and the spherical components follow it at
+          // the new position
+          bool leaving = false;
+          if ((face == 0) || (face == 3) || (face == 5) || (face == 6))
+            leaving = leaving || (ascend[0] ? (pphot->i1p[ip] + 1 > pmcb->ie)
+                                            : (pphot->i1p[ip] - 1 < pmcb->is));
+          if ((face == 1) || (face == 3) || (face == 4) || (face == 6))
+            leaving = leaving || (ascend[1] ? (pphot->i2p[ip] + 1 > pmcb->je)
+                                            : (pphot->i2p[ip] - 1 < pmcb->js));
+          if ((face == 2) || (face == 4) || (face == 5) || (face == 6))
+            leaving = leaving || (ascend[2] ? (pphot->i3p[ip] + 1 > pmcb->ke)
+                                            : (pphot->i3p[ip] - 1 < pmcb->ks));
+          Real kr_in = kr, kth_in = kth, kph_in = kph;
+          if (leaving) {
+            cth = cos(pphot->x2p[ip]);
+            sth = sin(pphot->x2p[ip]);
+            cph = cos(pphot->x3p[ip]);
+            sph = sin(pphot->x3p[ip]);
+            kr  = kx * sth * cph + ky * sth * sph + kz * cth;
+            kth = kx * cth * cph + ky * cth * sph - kz * sth;
+            kph = -kx * sph + ky * cph;
+            kr_in = kr;
+            kth_in = kth;
+            kph_in = kph;
+          }
           // move photon to next cell and update angular positions
           MovePhotonToNextZone(pphot,pco,pmcb,face,ascend,ip);
           if ((face == 1) || (face == 3) || (face == 4) || (face == 6))
@@ -397,9 +426,15 @@ void SphericalPolarPusher::Move(Photon *pphot, int ips, int ipe) {
           sth = sin(pphot->x2p[ip]);
           cph = cos(pphot->x3p[ip]);
           sph = sin(pphot->x3p[ip]);
-          kr  = kx * sth * cph + ky * sth * sph + kz * cth;
-          kth = kx * cth * cph + ky * cth * sph - kz * sth;
-          kph = -kx * sph + ky * cph;
+          if (kr != kr_in || kth != kth_in || kph != kph_in) {
+            kx = kr*sth*cph + kth*cth*cph - kph*sph;
+            ky = kr*sth*sph + kth*cth*sph + kph*cph;
+            kz = kr*cth - kth*sth;
+          } else {
+            kr  = kx * sth * cph + ky * sth * sph + kz * cth;
+            kth = kx * cth * cph + ky * cth * sph - kz * sth;
+            kph = -kx * sph + ky * cph;
+          }
           //if (ptraj != NULL) ptraj->AddToTrajectory(pphot,ip);
         }
 

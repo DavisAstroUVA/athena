@@ -500,7 +500,8 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
   // the mask is built with the report alone too, so a run can count the lattice's reach
   if (pmy_mc->ddmc || pmy_mc->ddmc_report) {
     ddmc_cell.NewAthenaArray(ncells3,ncells2,ncells1);
-    ddmc_rate.NewAthenaArray(DDMC_NRATE,ncells3,ncells2,ncells1);
+    ddmc_rate.NewAthenaArray(pmy_mc->general_pusher_flag ? DDMC_NRATE : DDMC_NRATE_LEGACY,
+                             ncells3,ncells2,ncells1);
     ddmc_jump.NewAthenaArray(ncells3,ncells2,ncells1);
     if (pmy_mc->ddmc_line != DDMC_LINE_NONE) {
       ddmc_line_k.NewAthenaArray(pmy_mc->ddmc_line_nbin+2,ncells3,ncells2,ncells1);
