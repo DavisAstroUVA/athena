@@ -1,0 +1,69 @@
+<comment>
+problem   = The Compton sphere of athinput.sphere_compton in spherical polar coordinates:
+            the medium fills the mesh from the inner edge, where a shell behind the
+            reflecting inner boundary stands for the point source, to the escape at
+            radius; the reflecting cone walls in theta pass no flux of a spherically
+            symmetric field, so the Green's function comparison holds.  Either pusher.
+configure = --prob=mc_sphere_isoth --coord=spherical_polar -mc -mpi
+
+<job>
+problem_id = sphcomp
+
+<output1>
+file_type = phlist
+nuser     = 3        # birth energy, scattering count, path length
+
+<output2>
+file_type = spec
+ne        = 200
+emin      = 1.
+emax      = 1.e5
+ncth      = 1
+nphi      = 1
+
+<mesh>
+nx1        = 16
+x1min      = 5.e8
+x1max      = 1.e10
+ix1_bc     = reflecting
+ox1_bc     = outflow
+ix1_mc_bc  = reflecting
+ox1_mc_bc  = escape
+nx2        = 12
+x2min      = 0.2
+x2max      = 2.941592653589793
+ix2_bc     = reflecting
+ox2_bc     = reflecting
+ix2_mc_bc  = reflecting
+ox2_mc_bc  = reflecting
+nx3        = 4
+x3min      = 0.0
+x3max      = 6.283185307179586
+ix3_bc     = periodic
+ox3_bc     = periodic
+ix3_mc_bc  = periodic
+ox3_mc_bc  = periodic
+
+<meshblock>
+nx1 = 8
+nx2 = 6
+nx3 = 4
+
+<hydro>
+gamma = 1.666666666666667
+
+<montecarlo>
+nphot      = 40000
+iseed      = 121500
+scattering = compton
+absorption = none      # freefree for the absorbed case
+abs_method = weight
+polarized  = none
+
+<problem>
+temp     = 1.1865e7    # K; theta = 2e-3
+tau      = 60.         # Thomson optical depth of the sphere
+x0       = 1.          # photon energy at birth in kT
+radius   = 1.e10       # cm
+srcdist  = false
+heabund  = 0.09
