@@ -36,12 +36,12 @@
 //
 // Under the general pusher the lab frame is the normal observer's tetrad at the photon:
 // the cell's coordinate edges are projected into it to make the box, the fluid's
-// four-velocity gives beta and gamma on its legs, the displacement and the elapsed proper
-// time go back to coordinates through its legs (which is where the lapse and the shift
-// enter), and the new direction and energy are carried from the comoving frame to
-// coordinates with the comoving tetrad at the exit point, so the change of redshift and
-// of fluid velocity across the step enters there.  Curvature within the cell is
-// neglected.
+// four-velocity gives beta and gamma in its basis, the displacement and the elapsed
+// proper time go back to coordinates through its basis vectors (which is where the lapse
+// and the shift enter), and the new direction and energy are carried from the comoving
+// frame to coordinates with the comoving tetrad at the exit point, so the change of
+// redshift and of fluid velocity across the step enters there.  Curvature within the cell
+// is neglected.
 
 // C++ headers
 #include <algorithm>
@@ -455,7 +455,7 @@ Real PhotonPusher::FaceDistance(Photon *pphot, int ip) {
 //----------------------------------------------------------------------------------------
 //! \fn bool PhotonPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr)
 //! \brief legacy pushers: the cell in its own orthonormal basis, the fluid velocity from
-//!        vel = (gamma, gamma beta^i) on the same legs
+//!        vel = (gamma, gamma beta^i) in the same basis
 
 bool PhotonPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr) {
   CellGeometry(pphot, ip, fr.W, fr.x);
@@ -477,7 +477,7 @@ bool PhotonPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr) {
 //----------------------------------------------------------------------------------------
 //! \fn bool GeneralPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr)
 //! \brief general pusher: the cell's coordinate edges projected into the normal
-//!        observer's tetrad at the photon, the fluid four-velocity on the same legs
+//!        observer's tetrad at the photon, the fluid four-velocity in the same basis
 
 bool GeneralPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr) {
   MonteCarloBlock *pmcb = pmy_mcb;
@@ -505,7 +505,7 @@ bool GeneralPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr) {
   }
   // the fluid relative to the normal observer; with boosts off this is that observer.
   // In flat spacetime there is no stored four-velocity: vel = (gamma, gamma beta^i) on
-  // the orthonormal legs is carried onto coordinate components with the static tetrad,
+  // the orthonormal basis is carried onto coordinate components with the static tetrad,
   // as ComovingFrame does
   Real u[4], ut[4];
   if (GENERAL_RELATIVITY) {

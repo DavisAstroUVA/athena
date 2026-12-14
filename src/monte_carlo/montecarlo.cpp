@@ -320,13 +320,6 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
           << "<ddmc> enable and <randomwalk> enable do not combine" << std::endl;
       ATHENA_ERROR(msg);
     }
-    if (general_pusher_flag && GENERAL_RELATIVITY
-        && std::strcmp(COORDINATE_SYSTEM, "minkowski") != 0) {
-      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
-          << "<ddmc> enable under the general pusher runs in flat spacetime only"
-          << std::endl;
-      ATHENA_ERROR(msg);
-    }
     if (general_pusher_flag && IsPolarized(polarized)) {
       msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
           << "<ddmc> enable under the general pusher does not carry polarization"

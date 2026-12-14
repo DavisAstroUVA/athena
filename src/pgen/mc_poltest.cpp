@@ -619,7 +619,7 @@ void SnakeMetric(Real x1, Real x2, Real x3, ParameterInput *pin,
 //!
 //! In a flat spacetime -- snake, minkowski, or Kerr-Schild with m = 0 -- there is a global
 //! frame that is covariantly constant, and MCCoord::InverseTetrad is the projector onto
-//! it: for snake its legs are e_(t) = d_t, e_(x) = d_x + beta d_y, e_(y) = d_y,
+//! it: for snake its basis vectors are e_(t) = d_t, e_(x) = d_x + beta d_y, e_(y) = d_y,
 //! e_(z) = d_z, orthonormal by construction.  Parallel transport leaves the tensor
 //! unchanged in that frame, so every component must be constant along the ray whatever the
 //! connection does to the coordinate components.  That is the analytic reference this test

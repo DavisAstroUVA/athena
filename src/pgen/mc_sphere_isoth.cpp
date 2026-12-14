@@ -146,7 +146,7 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
         const bool inside = (r < rad0);
         Real rhoc = inside ? rho : rho*floor_frac;
         phydro->u(IDN,k,j,i) = rhoc;
-        // in spherical polar coordinates the momenta are on the orthonormal legs: the
+        // in spherical polar coordinates the momenta are in the orthonormal basis: the
         // expansion is radial, the uniform flow along z has r and theta components
         if (homologous) {
           const Real f = inside ? rhoc*vel/rad0 : 0.0;
@@ -435,7 +435,7 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
       // Get initial position of photon
       if (spherical_) {
         // on the shell a hair inside the inner edge, uniform over the block's part of
-        // it; the direction above is isotropic on the orthonormal legs, and the
+        // it; the direction above is isotropic in the orthonormal basis, and the
         // reflecting boundary returns the inward half
         const Real cmax = std::cos(pcoord->x2f(js)), cmin = std::cos(pcoord->x2f(je+1));
         const Real th = std::acos(cmin + (cmax - cmin)*pran->uniform());

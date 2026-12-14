@@ -66,6 +66,12 @@
 #include "tetrad.hpp"
 
 namespace {
+//! the determinant of the spatial part of a 4 x 4 metric
+Real SpatialDeterminant(const Real g[4][4]) {
+  return g[1][1]*(g[2][2]*g[3][3] - g[2][3]*g[3][2])
+       - g[1][2]*(g[2][1]*g[3][3] - g[2][3]*g[3][1])
+       + g[1][3]*(g[2][1]*g[3][2] - g[2][2]*g[3][1]);
+}
 
 //! the extrapolation distance of the asymptotic diffusion-limit boundary condition in
 //! mean free paths (Habetler & Matkowsky 1975), photonpusher.hpp
@@ -81,6 +87,28 @@ void FaceDirection(int axis, Real sign, Real mu, Real phi, Real k[3]) {
   k[axis] = sign*mu;
   k[a1] = smu*std::cos(phi);
   k[a2] = smu*std::sin(phi);
+}
+
+//! a unit direction with cosine sign*mu about the unit vector n and azimuth phi about
+//! it.  The azimuth is counted from the projection of the coordinate axis after axis,
+//! so that for n along the basis vector of axis the direction is FaceDirection's
+void DirectionAboutNormal(const Real n[3], int axis, Real sign, Real mu, Real phi,
+                          Real k[3]) {
+  const Real smu = std::sqrt(std::max(1. - mu*mu, 0.));
+  Real t1[3], t2[3];
+  Real norm = 0.;
+  for (int trial=1; trial<=2 && norm < 1.e-6; ++trial) {
+    const int a1 = (axis + trial) % 3;
+    for (int a=0; a<3; ++a) t1[a] = -n[a1]*n[a];
+    t1[a1] += 1.;
+    norm = std::sqrt(SQR(t1[0]) + SQR(t1[1]) + SQR(t1[2]));
+  }
+  for (int a=0; a<3; ++a) t1[a] /= norm;
+  t2[0] = n[1]*t1[2] - n[2]*t1[1];
+  t2[1] = n[2]*t1[0] - n[0]*t1[2];
+  t2[2] = n[0]*t1[1] - n[1]*t1[0];
+  const Real cphi = std::cos(phi), sphi = std::sin(phi);
+  for (int a=0; a<3; ++a) k[a] = sign*mu*n[a] + smu*(cphi*t1[a] + sphi*t2[a]);
 }
 
 //! mu drawn from W(mu) = mu + 3/2 mu^2 on (0, 1), the asymptotic emergent distribution:
@@ -121,11 +149,12 @@ Real DriftMove(Real gb, Real grad, Real u0, Real ct) {
 //! \fn void MonteCarloBlock::DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const
 //! \brief the widths of a cell along its three coordinate directions at its centre, in
 //!        code length; a spherical-polar cell is the box dr x r dtheta x r sin(theta)
-//!        dphi.  Under the general pusher the proper depths the build stored
+//!        dphi.  Under the general pusher the depths in the fluid's frame the build
+//!        stored, the ones the leakage rates and the face conversion take
 
 void MonteCarloBlock::DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const {
   if (pmy_mc->general_pusher_flag) {
-    for (int a=0; a<3; ++a) W[a] = ddmc_rate(DDMC_RATE_W + a, i3, i2, i1)/l_cgs;
+    for (int a=0; a<3; ++a) W[a] = ddmc_rate(DDMC_RATE_WF + a, i3, i2, i1)/l_cgs;
     return;
   }
   W[0] = pcoord->x1f(i1+1) - pcoord->x1f(i1);
@@ -173,17 +202,24 @@ void MonteCarloBlock::DDMCFaceFactors(int i3, int i2, int i1, Real g[6]) const {
 
 //----------------------------------------------------------------------------------------
 //! \fn void MonteCarloBlock::DDMCCellGeometry(int i3, int i2, int i1, Real W[3],
-//!                                           Real G[6], Real ucon[4], Real &gam_tet,
-//!                                           Real beta_tet[3]) const
-//! \brief the general pusher's cell as the lattice sees it: lengths, areas and the volume
-//!        are the normal observer's proper ones at the cell's centre and face centres,
-//!        from the spatial metric; the fluid's four-velocity is carried onto that
-//!        observer's tetrad.  In flat spacetime vel holds (gamma, gamma beta^i) on the
-//!        local orthonormal legs and is taken to coordinate components with the static
-//!        tetrad, as the random walk's frame does
+//!                                           Real WF[3], Real G[6], Real ucon[4],
+//!                                           Real &gam_tet, Real beta_tet[3]) const
+//! \brief the general pusher's cell as the lattice sees it: the volume and the face
+//!        areas are the normal observer's proper ones, the spatial metric's determinant
+//!        integrated over the cell and over each face by two-point Gauss quadrature
+//!        along each coordinate (exact for the r^2 of a spherical cell, and the
+//!        innermost cells need it: the value at the centre is a quarter low in the
+//!        first cell from the origin); the widths are the volume over the mean area of
+//!        the pair of faces; WF is the depth along each axis in the fluid's frame,
+//!        the coordinate width over the magnitude of the coordinate's gradient on the
+//!        comoving tetrad's spatial basis vectors (the distance between the faces on the
+//!        fluid's simultaneity surface, which is what its diffusion sees); the fluid's
+//!        four-velocity is carried onto the normal observer's tetrad.  In flat spacetime
+//!        vel holds (gamma, gamma beta^i) in the local orthonormal basis and is taken to
+//!        coordinate components with the static tetrad, as the random walk's frame does
 
-void MonteCarloBlock::DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real G[6],
-                                       Real ucon[4], Real &gam_tet,
+void MonteCarloBlock::DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real WF[3],
+                                       Real G[6], Real ucon[4], Real &gam_tet,
                                        Real beta_tet[3]) const {
   const Real lo[3] = {pcoord->x1f(i1), pcoord->x2f(i2), pcoord->x3f(i3)};
   const Real hi[3] = {pcoord->x1f(i1+1), pcoord->x2f(i2+1), pcoord->x3f(i3+1)};
@@ -191,22 +227,43 @@ void MonteCarloBlock::DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real G
   Real xc[4] = {0., 0.5*(lo[0] + hi[0]), 0.5*(lo[1] + hi[1]), 0.5*(lo[2] + hi[2])};
   Real gcov[4][4], gcon[4][4], ncon[4], econ[4][4], ecov[4][4];
   pcoord->MetricAndInverse(xc, gcov, gcon);
-  // the proper volume, sqrt of the determinant of the spatial metric
-  const Real det3 = gcov[1][1]*(gcov[2][2]*gcov[3][3] - gcov[2][3]*gcov[3][2])
-                  - gcov[1][2]*(gcov[2][1]*gcov[3][3] - gcov[2][3]*gcov[3][1])
-                  + gcov[1][3]*(gcov[2][1]*gcov[3][2] - gcov[2][2]*gcov[3][1]);
-  const Real vol = std::sqrt(std::max(det3, 0.))*dx[0]*dx[1]*dx[2];
-  // the proper area of each face from the induced metric at its centre
+  // the proper volume: sqrt of the determinant of the spatial metric over the cell
+  const Real gq = 0.5/std::sqrt(3.);  // the two-point Gauss abscissa per unit width
+  Real vol = 0.;
+  for (int q1=0; q1<2; ++q1) {
+    for (int q2=0; q2<2; ++q2) {
+      for (int q3=0; q3<2; ++q3) {
+        Real xq[4] = {xc[0], xc[1] + (q1 ? gq : -gq)*dx[0], xc[2] + (q2 ? gq : -gq)*dx[1],
+                      xc[3] + (q3 ? gq : -gq)*dx[2]};
+        Real gcq[4][4];
+        pcoord->Metric(xq, gcq);
+        vol += 0.125*std::sqrt(std::max(SpatialDeterminant(gcq), 0.));
+      }
+    }
+  }
+  vol *= dx[0];
+  vol *= dx[1];
+  vol *= dx[2];
+  // the proper area of each face: the induced metric's determinant over the face
   Real area[6];
   for (int a=0; a<3; ++a) {
     const int b = (a + 1) % 3, c = (a + 2) % 3;
     for (int side=0; side<2; ++side) {
-      Real xf[4] = {xc[0], xc[1], xc[2], xc[3]};
-      xf[a+1] = side ? hi[a] : lo[a];
-      Real gf[4][4];
-      pcoord->Metric(xf, gf);
-      const Real det2 = gf[b+1][b+1]*gf[c+1][c+1] - gf[b+1][c+1]*gf[c+1][b+1];
-      area[2*a + side] = std::sqrt(std::max(det2, 0.))*dx[b]*dx[c];
+      Real sum = 0.;
+      for (int qb=0; qb<2; ++qb) {
+        for (int qc=0; qc<2; ++qc) {
+          Real xf[4] = {xc[0], xc[1], xc[2], xc[3]};
+          xf[a+1] = side ? hi[a] : lo[a];
+          xf[b+1] += (qb ? gq : -gq)*dx[b];
+          xf[c+1] += (qc ? gq : -gq)*dx[c];
+          Real gf[4][4];
+          pcoord->Metric(xf, gf);
+          const Real det2 = gf[b+1][b+1]*gf[c+1][c+1] - gf[b+1][c+1]*gf[c+1][b+1];
+          sum += 0.25*std::sqrt(std::max(det2, 0.));
+        }
+      }
+      area[2*a + side] = sum*dx[b];
+      area[2*a + side] *= dx[c];
     }
     // the depth along the axis and the face factors (A_f W_a / V)
     const Real amean = 0.5*(area[2*a] + area[2*a+1]);
@@ -239,6 +296,17 @@ void MonteCarloBlock::DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real G
   CoordinateToTetrad(ucon, ut, ecov);
   gam_tet = ut[0];
   for (int a=0; a<3; ++a) beta_tet[a] = ut[a+1]/ut[0];
+  // the depths in the fluid's frame: the normal observer's depth scaled by the ratio
+  // of the coordinate's gradient on that observer's slice (the inverse spatial metric)
+  // to its gradient on the comoving tetrad's spatial basis vectors
+  Real econf[4][4], ecovf[4][4];
+  ConstructTetrad(ucon, gcov, econf, ecovf);
+  for (int a=0; a<3; ++a) {
+    Real gradf2 = 0.;
+    for (int ihat=1; ihat<4; ++ihat) gradf2 += SQR(econf[ihat][a+1]);
+    const Real grads2 = gcon[a+1][a+1] + ncon[a+1]*ncon[a+1];
+    WF[a] = (gradf2 > 0. && grads2 > 0.) ? W[a]*std::sqrt(grads2/gradf2) : W[a];
+  }
 }
 
 //----------------------------------------------------------------------------------------
@@ -370,9 +438,12 @@ void MonteCarloBlock::BuildDDMCRates() {
           // ghosts, which a neighbour's rate, a drift or an advective crossing reads;
           // in general relativity the coordinate four-velocity for the walk's drift,
           // time and expansion, and sqrt(-g) for the expansion
-          Real W[3], G[6], u[4], gt, bt[3];
-          DDMCCellGeometry(k, j, i, W, G, u, gt, bt);
-          for (int a=0; a<3; ++a) ddmc_rate(DDMC_RATE_W + a, k, j, i) = W[a]*l_cgs;
+          Real W[3], WF[3], G[6], u[4], gt, bt[3];
+          DDMCCellGeometry(k, j, i, W, WF, G, u, gt, bt);
+          for (int a=0; a<3; ++a) {
+            ddmc_rate(DDMC_RATE_W + a, k, j, i) = W[a]*l_cgs;
+            ddmc_rate(DDMC_RATE_WF + a, k, j, i) = WF[a]*l_cgs;
+          }
           for (int f=0; f<6; ++f) ddmc_rate(DDMC_RATE_G + f, k, j, i) = G[f];
           ddmc_rate(DDMC_RATE_GT, k, j, i) = gt;
           for (int m=0; m<3; ++m) ddmc_rate(DDMC_RATE_BT + m, k, j, i) = bt[m];
@@ -454,7 +525,7 @@ void MonteCarloBlock::BuildDDMCRates() {
         DDMCFaceFactors(k, j, i, G);
         Real total = 0.;
         for (int axis=0; axis<3; ++axis) {
-          const Real wc = general ? ddmc_rate(DDMC_RATE_W + axis, k, j, i)
+          const Real wc = general ? ddmc_rate(DDMC_RATE_WF + axis, k, j, i)
                                   : W[axis]*l_cgs;
           if (!general) ddmc_rate(DDMC_RATE_W + axis, k, j, i) = wc;
           if ((axis == 1 && !active2) || (axis == 2 && !active3)) continue;
@@ -571,7 +642,7 @@ void MonteCarloBlock::DDMCHopDeposit(int type, int i3, int i2, int i1, int axis,
                                      Real sign, Real we, Real chi) {
   const Real width = ddmc_rate(DDMC_RATE_W + axis, i3, i2, i1);
   const Real fx = 0.5*sign*we*width;
-  if (call_moments && mom_flag_lab) {
+  if (call_moments && need_lab_moments) {
     moments(type, MCIFR1 + axis, i3, i2, i1) += fx;
     Real beta[3], gam;
     if (DDMCCellTetradVelocity(i3, i2, i1, beta, gam)) {
@@ -647,6 +718,35 @@ bool PhotonPusher::DDMCFrames() const {
 }
 
 //----------------------------------------------------------------------------------------
+//! \fn void PhotonPusher::DDMCFaceNormal(Photon *pphot, int ip, int axis, Real n[3])
+//! \brief the unit normal of a face of constant x^axis, toward increasing x^axis, in
+//!        the comoving frame at the photon (the frame TransformToComoving projects
+//!        into, with the fluid of the photon's cell): the spatial part of the face's
+//!        covector in the tetrad basis, normalized.  Under the legacy pushers the normal
+//!        is the basis vector of axis
+
+void PhotonPusher::DDMCFaceNormal(Photon *pphot, int ip, int axis, Real n[3]) {
+  n[0] = n[1] = n[2] = 0.;
+  if (!pmy_mc->general_pusher_flag) {
+    n[axis] = 1.;
+    return;
+  }
+  Real econ[4][4], ecov[4][4];
+  ComovingFrame(pmy_mcb, pphot, ip, econ, ecov);
+  Real norm = 0.;
+  for (int a=0; a<3; ++a) {
+    n[a] = econ[IMC1 + a][IMC1 + axis];
+    norm += SQR(n[a]);
+  }
+  norm = std::sqrt(norm);
+  if (norm > 0.) {
+    for (int a=0; a<3; ++a) n[a] /= norm;
+  } else {
+    n[axis] = 1.;
+  }
+}
+
+//----------------------------------------------------------------------------------------
 //! \fn void PhotonPusher::DDMCPlaceAtCentre(Photon *pphot, int ip, int i3, int i2,
 //!                                         int i1)
 //! \brief the walker's position: the centre of cell (i3,i2,i1) in coordinates; the
@@ -710,8 +810,11 @@ void PhotonPusher::DDMCConvert(Photon *pphot, int ip) {
     if (frac[a] != 0.)
       pmcb->DDMCHopDeposit(pphot->type[ip], i3, i2, i1, a, 2.*frac[a], we, 0.);
   }
-  DDMCPlaceAtCentre(pphot, ip, i3, i2, i1);
+  // the projection into the comoving frame is made where the photon is, since its
+  // coordinate components belong to that point (near the polar axis k^phi grows as
+  // 1 / sin(theta)), and only then is the walker moved to the centre
   DDMCSetWalker(pphot, ip);
+  DDMCPlaceAtCentre(pphot, ip, i3, i2, i1);
   pmcb->nddmc[DDMC_CONVERT_BIRTH]++;
 }
 
@@ -788,12 +891,20 @@ void PhotonPusher::DDMCEmerge(Photon *pphot, MCRandom *pran, int ip, int face,
   pphot->x1p[ip] = x[0];
   pphot->x2p[ip] = x[1];
   pphot->x3p[ip] = x[2];
-  // direction, in the local orthonormal basis of the legacy pushers
+  // direction: outward about the face's normal, in the local orthonormal basis of the
+  // legacy pushers (the normal is the axis) or in the comoving frame at the photon
+  // under the general pusher
   const Real xi = pran->uniform();
   const Real mu = (pmy_mc->ddmc_emergence == DDMC_EMERGE_ASYMPTOTIC && !advective)
                   ? SampleAsymptoticMu(xi) : std::max(xi, 1.e-12);
   Real k[3];
-  FaceDirection(axis, up ? 1. : -1., mu, 2.*PI*pran->uniform(), k);
+  if (pmy_mc->general_pusher_flag) {
+    Real nrm[3];
+    DDMCFaceNormal(pphot, ip, axis, nrm);
+    DirectionAboutNormal(nrm, axis, up ? 1. : -1., mu, 2.*PI*pran->uniform(), k);
+  } else {
+    FaceDirection(axis, up ? 1. : -1., mu, 2.*PI*pran->uniform(), k);
+  }
   pphot->k1p[ip] = k[0];
   pphot->k2p[ip] = k[1];
   pphot->k3p[ip] = k[2];
@@ -1069,8 +1180,10 @@ Real PhotonPusher::DDMCRates(Photon *pphot, int ip, Real rate[6]) {
   Real G[6];
   pmcb->DDMCFaceFactors(i3, i2, i1, G);
   Real total = 0.;
+  const int wslot = pmy_mc->general_pusher_flag ? MonteCarloBlock::DDMC_RATE_WF
+                                                : MonteCarloBlock::DDMC_RATE_W;
   for (int axis=0; axis<3; ++axis) {
-    const Real wc = pmcb->ddmc_rate(MonteCarloBlock::DDMC_RATE_W + axis, i3, i2, i1);
+    const Real wc = pmcb->ddmc_rate(wslot + axis, i3, i2, i1);
     for (int side=0; side<2; ++side) {
       const int f = 2*axis + side;
       if (pmcb->ddmc_rate(f, i3, i2, i1) <= 0.) {
@@ -1410,11 +1523,17 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
   // direction and energy are taken there (the indices lent for the transform), and
   // stay there until it is converted or sent back
   const bool frames = DDMCFrames();
+  const bool general = pmy_mc->general_pusher_flag;
+  // the face's normal in that frame, toward the diffusion cell when sign is applied;
+  // the axis under the legacy pushers
+  Real nrm[3] = {0., 0., 0.};
+  nrm[axis] = 1.;
   if (frames) {
     pphot->i1p[ip] = n1;
     pphot->i2p[ip] = n2;
     pphot->i3p[ip] = n3;
     TransformToComoving(pmcb, pphot, ip, ip);
+    if (general) DDMCFaceNormal(pphot, ip, axis, nrm);
     pphot->i1p[ip] = i1;
     pphot->i2p[ip] = i2;
     pphot->i3p[ip] = i3;
@@ -1435,7 +1554,8 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
   }
   Real k[3] = {pphot->k1p[ip], pphot->k2p[ip], pphot->k3p[ip]};
   const Real knorm = std::sqrt(SQR(k[0]) + SQR(k[1]) + SQR(k[2]));
-  const Real mu = (knorm > 0.) ? std::abs(k[axis])/knorm : 1.;
+  const Real kn = k[0]*nrm[0] + k[1]*nrm[1] + k[2]*nrm[2];
+  const Real mu = (knorm > 0.) ? std::abs(kn)/knorm : 1.;
   // the cell beyond, with its absorption at the photon's (comoving) energy and, on the
   // frequency lattice, the extinction at its own frequency
   const Real chi_n = DDMCNeighbourExtinction(pphot, ip, n3, n2, n1, true);
@@ -1492,8 +1612,13 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
   // back into the cell it came from: an isotropic inward direction in the diffusion
   // cell's frame, a hair inside
   pmcb->nddmc[DDMC_RETURN]++;
-  FaceDirection(axis, -sign, std::max(pran->uniform(), 1.e-12),
-                2.*PI*pran->uniform(), k);
+  if (general) {
+    DirectionAboutNormal(nrm, axis, -sign, std::max(pran->uniform(), 1.e-12),
+                         2.*PI*pran->uniform(), k);
+  } else {
+    FaceDirection(axis, -sign, std::max(pran->uniform(), 1.e-12),
+                  2.*PI*pran->uniform(), k);
+  }
   pphot->k1p[ip] = k[0];
   pphot->k2p[ip] = k[1];
   pphot->k3p[ip] = k[2];

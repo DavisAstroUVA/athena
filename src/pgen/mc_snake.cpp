@@ -416,12 +416,13 @@ void TrackGeodesicInvariant(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
 //! \brief project the coherency tensor onto the global flat frame
 //
 // Snake is flat spacetime in curved coordinates, so it has a global frame that is
-// covariantly constant, and MCCoord::InverseTetrad is the projector onto it: its legs are
-// e_(t) = d_t, e_(x) = d_x + beta d_y, e_(y) = d_y, e_(z) = d_z, orthonormal by
-// construction.  Parallel transport leaves the tensor unchanged in that frame, so every
-// component must be constant along the ray whatever the connection does to the coordinate
-// components.  Needing no Stokes decomposition, and so no basis tied to k, is what makes
-// this the reference: an error in the transport cannot hide in a co-rotating basis.
+// covariantly constant, and MCCoord::InverseTetrad is the projector onto it: its basis
+// vectors are e_(t) = d_t, e_(x) = d_x + beta d_y, e_(y) = d_y, e_(z) = d_z, orthonormal
+// by construction.  Parallel transport leaves the tensor unchanged in that frame, so
+// every component must be constant along the ray whatever the connection does to the
+// coordinate components.  Needing no Stokes decomposition, and so no basis tied to k, is
+// what makes this the reference: an error in the transport cannot hide in a co-rotating
+// basis.
 
 void PolarizationInFlatFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
                              std::complex<Real> nflat[4][4]) {

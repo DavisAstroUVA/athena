@@ -1657,7 +1657,7 @@ void MCSnake::Connect(Real x[4], Real gamma[4][4][4]) {
 //! \fn void MCSnake::Tetrad(Real x[4], Real tetrad[4][4])
 //! \brief orthonormal components to coordinate components
 //!
-//! The orthonormal legs aligned with the underlying Minkowski axes are
+//! The orthonormal basis vectors aligned with the underlying Minkowski axes are
 //!   e_(t) = d_t,  e_(x) = d_x + beta d_y,  e_(y) = d_y,  e_(z) = d_z,
 //! which is orthonormal by construction: g(e_x,e_x) = (1+beta^2) - 2beta^2 + beta^2 = 1
 //! and g(e_x,e_y) = -beta + beta = 0.

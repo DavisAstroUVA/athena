@@ -490,10 +490,11 @@ change at a hop, and the interface test in the diffusion cell's frame.
 
 ### D5. Kerr-Schild and the general pusher; the XRB
 
-Status (2026-12-13): items 1, 3 and 4 built, G1 and G2 passed (below); items 2 and 5
-and gates G3 to G5 open.  The constructor admits `<ddmc> enable` under the general pusher
-in flat spacetime only (a `-g` build must be `--coord=minkowski`) and refuses it with
-polarization.
+Status (2026-12-14): items 1 to 4 built, G1 and G2 passed, G3 measured (below: the
+Kerr-Schild transport passes against its flat control; the shell's free-free soft end
+exposes a limit of the lattice itself, left for decision); item 5 and gates G4 and G5
+open.  The constructor admits `<ddmc> enable` under the general
+pusher in any spacetime and refuses it with polarization.
 
 What items 3 and 4 built.  `MonteCarloBlock::DDMCCellVelocity` and `DDMCCellGammaBeta`
 are the one reading of the fluid velocity the walk, the advective crossing and the hop
@@ -576,6 +577,143 @@ its moving check against analog with the fix (`lya_lattice.py --checks moving
 the red fractions within 2.2 sigma).  One photon in 4e4 of
 the legacy analog run arrives from a block exchange with phi exactly 2 pi and is
 destroyed as off the block; not pursued.
+
+What item 2 built.  `PhotonPusher::DDMCFaceNormal(photon, axis)` is the unit normal of
+a face of constant x^axis in the comoving frame at the photon, the frame
+`TransformToComoving` projects into with the fluid of the photon's cell: the face's
+covector delta^axis_mu on the tetrad legs, e_(a)^axis, its spatial part normalized;
+under the legacy pushers it is the leg of the axis.  `DirectionAboutNormal(n, axis,
+sign, mu, phi)` draws the direction with cosine sign mu about n, the azimuth counted from
+the projection of the next coordinate axis so that for n along a leg it is bitwise
+`FaceDirection`.  The emergence (`DDMCEmerge`, advective too) and the face test's cosine
+and return direction (`DDMCFaceTest`, the normal taken with the diffusion cell's indices
+lent, as the transform is) use them under the general pusher; the legacy pushers keep
+`FaceDirection`.  The flat-spacetime refusal is lifted.  Regression: the legacy runs
+(sphere analog and lattice, the spherical-polar lattice of G2) and the general-pusher
+lattice in static Minkowski and static flat spherical polar are bitwise; the G1 flows
+rerun with item 2 against the Cartesian lattice: uniform 0.6 and 0.8 scales (energy
+ratio 0.9983, as before), homologous 1.0 and 1.9 (0.9955 against 0.9983 with item 1
+alone; the runs share a seed and the shift is one standard error of the mean).  Found
+on the way: `UpdateMomentsMRW` and the lab part of `DDMCHopDeposit` deposited only when
+the lab moments were written (`mom_flag_lab`), while the analog deposit is gated by
+`need_lab_moments`, which also covers a comoving output derived from the lab array; so
+a run writing `mccom` alone had the dwells of a lattice or random-walk run missing from
+its comoving moments (0.3 percent of the analog's energy density on the shell of G3).
+Both now take `need_lab_moments`.
+
+What G3 found and what changed (2026-12-14).  The shell (`$TMPDIR/g3/athinput.g3`):
+`mc_isoth_gr` in Kerr-Schild coordinates, 8 radial cells from 5.95 to 6, 8 in theta over
+the full range (polar boundaries), 8 in phi, blocks of 8 x 4 x 4 on 4 ranks, an absorbing
+inner and an escaping outer boundary, T = 1e7 K, the density for an electron-scattering
+depth of 30 across the shell (3.75 per cell), free-free emission between 0.3 and 20 kT,
+`general_pusher` at `stepsize` 0.1 with `varystep`; lattice against analog on the same
+binary in four cases: Compton with free-free absorption at a = 0 and a = 0.9 (2e6
+photons), Compton without absorption and Thomson with free-free absorption (5e5, a = 0).
+Measured (`compare_g3.py`): the escaping luminosity and weight per injected photon, the
+weighted spectrum in ln E (the largest CDF difference in units of the two-sample
+Kolmogorov scale), the energy density per radial cell in the normal and comoving frames
+(`mclab`, `mccom`, the error from the angular scatter), the report's counts; and the
+control of the same shell moved to r = 1000, where gravity is 1e-3.
+
+- The fluid-frame depth.  The first runs had the lattice's energy density 8 to 9 percent
+  low in every case with the lists agreeing (Thomson without absorption: luminosity 1.005,
+  energy density 0.917 of analog, the dwells standing for 1.726e8 scatterings against the
+  analog's 1.886e8).  The rates took the depth on the normal observer's slice
+  (`DDMC_RATE_W`, the proper volume over the mean face area), while the diffusion runs
+  in the fluid's frame, where the distance between two faces is that depth times the
+  ratio of the coordinate's gradient on the slice to its gradient on the comoving
+  tetrad's spatial legs: the Lorentz factor between the fluid and the normal observer
+  for a face the fluid moves across, 1.0607 for the static fluid at r = 6, and the rate
+  goes as 1 / (W (chi W + 2 lambda)).  `DDMCCellGeometry` now fills `DDMC_RATE_WF` too
+  (slots 26 to 28, `DDMC_NRATE` 29); the rates, `DDMCCellWidths`, `DDMCRates` and the
+  line's rates read it under the general pusher, and the hop deposit keeps the slice
+  depth with the coordinate volume.  After: energy density 1.025, scatterings 1.930e8
+  (2.3 percent above analog), luminosity 1.0025.  In a flat static build the two depths
+  are equal, so nothing flat moved.
+- The volume and the areas by quadrature.  `DDMCCellGeometry` took the spatial metric's
+  determinant at the cell centre and at each face centre; it now integrates them over
+  the cell and each face by two-point Gauss quadrature along each coordinate (exact for
+  the r^2 of a spherical cell, whose centre value is a quarter low in the first cell from
+  the origin, 3.6 percent in the second).  On the shell and on the G2 sphere (inner edge
+  at 5e8 cm) nothing moved beyond the noise.
+- The conversion order (the "Nan/Inf in UpdateMomentsMRW" warnings, 3 to 9 photons in
+  2e6 at a = 0.9 only, none at a = 0).  `DDMCConvert` moved the photon to the cell
+  centre and then projected its wavevector into the comoving frame, so the projection
+  used coordinate components that belong to another point: near the polar axis k^phi
+  grows as 1 / sin(theta), and with the a sin^2(theta) off-diagonal metric the comoving
+  energy came out negative (the three were at theta 0.0005 to 0.0014 and pi - 0.0005),
+  which the Kompaneets draw turned into NaN.  The projection is now made where the
+  photon is, then the walker is moved; the face test already did it in that order.  No
+  warnings in the final runs.
+
+G3 (final binary, `$TMPDIR/g3/L_*_f` against `A_*`):
+
+| case | luminosity | escaping weight | spectrum (scales) | E_rad interior | E_rad shell | analog s / lattice s |
+|---|---|---|---|---|---|---|
+| Compton + ff, a = 0 | 1.0014 +- 0.0030 | 0.944 | 14.6 | 1.050 to 1.059 | 1.062 | 572 / 12.7 |
+| Compton + ff, a = 0.9 | 1.0007 +- 0.0029 | 0.943 | 14.6 | 1.048 to 1.057 | 1.057 | 562 / 12.8 |
+| Compton, no absorption | 1.015 +- 0.006 | 1.006 +- 0.005 | 2.4 | 1.011 to 1.021 | 1.022 | 142 / 2.6 |
+| Thomson + ff | 0.974 +- 0.005 | 0.945 +- 0.006 | 4.3 | 1.007 to 1.019 | 1.022 | 111 / 1.7 |
+| Thomson + ff at r = 1000 | 0.976 +- 0.005 | 0.953 +- 0.006 | 3.6 | 1.010 to 1.018 | 1.020 | |
+
+The comoving energy density is within 0.1 percent of the normal-frame one in every
+case; the two edge cells (against the absorbing and the escaping boundary) are 5 to 9
+percent high, the time-spent estimator's interface excess as on the Lyman alpha slab;
+a = 0.9 is a = 0 to the noise.  The flat control at r = 1000 reproduces the Thomson case
+in every number, so the Kerr-Schild transport (the depths, the frames, the face normals,
+the off-diagonal metric) adds nothing the flat lattice does not have.  Where the gate
+fails, the Compton spectra at 14.6 scales and the Thomson escaping weight at 0.945, it is
+the same in flat space: the lattice over-absorbs where free-free absorption dominates the
+extinction.  The escaping weight by band, lattice over analog (`binratio.py`), Thomson at
+r = 6 and r = 1000: 0.79 and 0.80 at 0.2 to 0.3 keV, 0.86 and 0.88 at 0.3 to 0.5, 0.97
+and 0.93 at 0.5 to 0.7, 0.97 at 0.7 to 1, 1.00 +- 0.01 above; the photon counts per band
+are equal (absorption by weight), the weight is not.  At 0.2 keV the free-free opacity is
+8 times the Thomson one (the shell is 7.4e4 cm thick at 1.2e-3 g/cm^3), the walker's
+albedo 0.1.  Where it comes from (`$TMPDIR/g3sph`, the same shell in flat spherical
+polar coordinates under `mc_sphere_isoth`, reflecting theta walls, legacy and general
+pusher, 5e5 photons): with the generator's mask leaving the outermost radial cell a
+transport cell, neither pusher's lattice shows a deficit (legacy 1.08 +- 0.05 and 0.99
++- 0.02 in the two softest bands, general 1.06 and 0.97, total 0.989 and 0.978); with
+that cell admitted to the lattice, both do (legacy 0.92, 0.86, 0.93, general 0.95, 0.89,
+0.90 at 0.2 to 0.3, 0.3 to 0.5 and 0.5 to 0.7 keV, total 0.956).  So it is the lattice's
+treatment of a diffusion cell against an escape face for a photon whose albedo is well
+below 1: born there it flies once, converts, and must dwell before its emergence, which
+at this albedo costs chi_a c t of several absorption lengths, where the analog photon
+streams out in a flight or two.  The cell criterion counts the Thomson depth alone and
+the conversion asks only the Kompaneets guards.  Under Compton the same photons are
+instead upscattered and the luminosity is conserved to 0.1 percent: 0.6 at 0.2 to 0.3
+keV, 1.03 at 2 to 5 keV, mean escaping energy 1.06.  The sphere tests never saw this
+because their source is monochromatic at x0 = 1 and their mask keeps the surface cells
+analog (the Cartesian sphere of G3's density run with free-free emission, `$TMPDIR/g3flat`,
+agrees with analog to 2 percent in every band).  Two remedies are open: a per-energy
+guard on the conversion and the face test, an albedo floor (`<ddmc> albedo_min`,
+scattering over total extinction; a photon below it is a transport photon in a diffusion
+cell, as a Compton photon outside the table is), whose threshold has the D2 lesson
+against it (a bound inside the thermal peak depleted the walkers' side by 6 percent) and
+so must sit below the peak; or a mask that keeps the layer of cells against an escape
+boundary analog, which costs the analog scatterings of that layer.  Both to be measured
+on this shell.  Left for decision.
+
+Found on the way, on the G2 sphere (flat spherical polar, the moments of `$TMPDIR/g2m`):
+the general pusher's lattice is 4 to 8 percent low in energy density in the three
+innermost cells (r over the cell width 1.3 to 3.3) against the legacy lattice, while the
+two analog runs agree there (0.999 to 1.009) and the two lattices agree from the fourth
+cell out; the report shows 223k face conversions against the legacy's 239k and 72k
+flight-start conversions against 59k.  `DDMCFaceTest` runs only on the face step's own
+crossing; a step that leaves the cell by curvature, shorter than the straight-line face
+step, crosses untested into the diffusion neighbour and converts at its next scattering,
+from the centre.  The quadrature did not change it.  In Cartesian Kerr-Schild the
+deflection over a step is 1e-4 of a cell at r = 6, and on the shell r over the width is
+1000, so neither sees it; the fix, if wanted, is to undo a step that ends outside its
+cell and redo it to the crossed face (the straight-line fraction), making every crossing
+a face step.  A known limit of item 4 until then.
+
+Open for G4: a hop keeps the walker's comoving energy, which in curved spacetime ignores
+the gravitational redshift between the two cells' fluid frames (1e-4 across a shell
+cell, a percent per cell in the XRB).  The rule that is exact for the isotropic mean in a
+stationary metric is to conserve E_inf = -u_t e over a hop and an advective crossing, u_t
+the cell fluid's covariant time component (gamma in flat space, alpha for a static
+fluid); it needs a shell thick in radius to measure (r = 4 to 6, alpha 0.82 to 0.87).
 
 What the survey found.  The walk is nearer covariant than the sketch above assumed.
 The lab time of a dwell, `gam * ct`, and the drift, `gam * beta * ct`, are `u^t ct`

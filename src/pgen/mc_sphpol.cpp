@@ -20,11 +20,12 @@
 // Unlike snake, this coordinate system has no exact-zero control.  Setting snake_a = 0 degenerates to
 // Minkowski in cartesian coordinates, where the connection vanishes identically and the
 // residual is exactly zero; no choice of ray does that here.  A radial ray (alpha = 0) is
-// the closest thing, and it is worth running, but it is not zero: the orthonormal legs do
-// not rotate along it, yet Gamma^theta_(r theta) = Gamma^phi_(r phi) = 1/r still act on the
-// stored coordinate components through the scale factors, so it converges at second order
-// like any other ray.  What alpha = 0 does isolate is that scale-factor part of the
-// connection from the theta/phi-sweeping part that larger alpha brings in.
+// the closest thing, and it is worth running, but it is not zero: the orthonormal basis
+// vectors do not rotate along it, yet Gamma^theta_(r theta) = Gamma^phi_(r phi) = 1/r
+// still act on the stored coordinate components through the scale factors, so it
+// converges at second order like any other ray.  What alpha = 0 does isolate is that
+// scale-factor part of the connection from the theta/phi-sweeping part that larger alpha
+// brings in.
 //
 // POLRESID is measured from the coherency tensor, which only the general pusher maintains.
 // The legacy spherical-polar pusher carries Q and U referenced to the global cartesian
@@ -82,10 +83,11 @@ namespace {
   Real vel_beta = 0.0;
 
   // The physical polarization direction the scatter produced, on the global cartesian
-  // legs, for the orientation check at escape.  Only meaningful for a static fluid, where
-  // the comoving legs at the scatter are the local spherical ones and the conversion to
-  // the global frame is the plain rotation; with a boost the polarization four-vector
-  // picks up a wavevector component under the transformation and this shortcut is wrong.
+  // axes, for the orientation check at escape.  Only meaningful for a static fluid, where
+  // the comoving basis vectors at the scatter are the local spherical ones and the
+  // conversion to the global frame is the plain rotation; with a boost the polarization
+  // four-vector picks up a wavevector component under the transformation and this
+  // shortcut is wrong.
   Real pscat[3] = {0.0, 0.0, 0.0};
   bool pscat_set = false;
 
@@ -115,7 +117,7 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   Real pgas0 = pin->GetOrAddReal("problem", "pgas_code", 1.0e-6);
   // Uniform radial drift, as a fraction of c.  Radial is chosen because e_r is
   // unambiguous in this coordinate system, so the comoving frame is a pure boost of the local
-  // orthonormal legs with no extra rotation to disentangle.
+  // orthonormal basis with no extra rotation to disentangle.
   Real beta = pin->GetOrAddReal("problem", "velocity", 0.0);
   int veldir = pin->GetOrAddInteger("problem", "veldir", 1);
   if (veldir < 1 || veldir > 3) {
@@ -138,11 +140,12 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
       for (int i = is; i <= ie; ++i) {
         phydro->w(IDN, k, j, i) = phydro->w1(IDN, k, j, i) = rho0;
         phydro->w(IPR, k, j, i) = phydro->w1(IPR, k, j, i) = pgas0;
-        // veldir picks the leg the drift is along: 1 = e_r, 2 = e_theta, 3 = e_phi, in
-        // the physical components Athena++ stores.  A radial drift boosts the local
-        // legs without rotating them, which is why it was the only case for a long time;
-        // the other two are what tell a comoving frame built by Gram-Schmidt from one
-        // built as a pure boost apart, since the two then differ by a rotation.
+        // veldir picks the basis vector the drift is along: 1 = e_r, 2 = e_theta,
+        // 3 = e_phi, in the physical components Athena++ stores.  A radial drift boosts
+        // the local basis vectors without rotating them, which is why it was the only
+        // case for a long time; the other two are what tell a comoving frame built by
+        // Gram-Schmidt from one built as a pure boost apart, since the two then differ
+        // by a rotation.
         phydro->w(IVX, k, j, i) = phydro->w1(IVX, k, j, i) = (veldir == 1) ? beta : 0.0;
         phydro->w(IVY, k, j, i) = phydro->w1(IVY, k, j, i) = (veldir == 2) ? beta : 0.0;
         phydro->w(IVZ, k, j, i) = phydro->w1(IVZ, k, j, i) = (veldir == 3) ? beta : 0.0;
@@ -266,9 +269,9 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
     pphot->statp[ip] = EVOLVING;
     pphot->dk0p[ip] = pphot->dk1p[ip] = pphot->dk2p[ip] = pphot->dk3p[ip] = 0.0;
 
-    // Direction on the local orthonormal spherical legs.  alpha is measured from radial
+    // Direction in the local orthonormal spherical basis.  alpha is measured from radial
     // and chi selects the plane the ray leaves the radial direction in.  For a static
-    // fluid these legs are the comoving tetrad, so this is what gets handed over; the
+    // fluid this basis is the comoving tetrad, so this is what gets handed over; the
     // coordinate form below is only used to seed the polarization and the reference.
     Real nr  = std::cos(alpha);
     Real nth = std::sin(alpha)*std::cos(chi);
@@ -297,8 +300,9 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
       stokes[3] = polcirc;
     }
 
-    // Seed the tensor against a tetrad whose timelike leg is the static observer and whose
-    // third spatial leg is along k, which is the transversality StokesToTensor assumes.
+    // Seed the tensor against a tetrad whose timelike basis vector is the static observer
+    // and whose third spatial basis vector is along k, which is the transversality
+    // StokesToTensor assumes.
     Real x[4];
     x[IMC0] = pphot->x0p[ip];
     x[IMC1] = pphot->x1p[ip];
@@ -309,7 +313,7 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
 
     Real ucon[4], vcon[4], econ[4][4], ecov[4][4];
     ucon[IMC0] = 1.0; ucon[IMC1] = 0.0; ucon[IMC2] = 0.0; ucon[IMC3] = 0.0;
-    // any spatial direction not along k will do; the polar leg is the natural one here
+    // any spatial direction not along k will do; e_theta is the natural one here
     vcon[IMC0] = 0.0; vcon[IMC1] = 0.0; vcon[IMC2] = -1.0/r0; vcon[IMC3] = 0.0;
     ConstructTetrad(ucon, kcoord, vcon, gcov, econ, ecov);
 
@@ -326,17 +330,18 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
     }
 
     // Hand the photon over in the frame the emission path expects: k as a unit direction
-    // on the comoving legs, polarization as Stokes parameters referenced to the meridian
+    // in the comoving basis, polarization as Stokes parameters referenced to the meridian
     // basis.  TransferPhotonsOnBlock inverts both.
     //
     // "The meridian basis" is the framework's, not this generator's.  The tensor above was
     // seeded against a tetrad of our own, with e_(1) grown from -e_theta, and the Stokes
     // parameters are read back by ScatteringStokesToCoherency against the pair
-    // MeridianPair builds from k and the frame's third leg.  Those two transverse pairs
-    // agree only for special rays -- the meridional and equatorial ones the driver used to
-    // run exclusively -- and for a general ray they differ by a rotation, so handing over
-    // (Q, U) unchanged put an O(1) error into POLRESID that no refinement removed.  Rotate
-    // the linear part by the angle between the two pairs instead; V is invariant.
+    // MeridianPair builds from k and the frame's third basis vector.  Those two
+    // transverse pairs agree only for special rays -- the meridional and equatorial ones
+    // the driver used to run exclusively -- and for a general ray they differ by a
+    // rotation, so handing over (Q, U) unchanged put an O(1) error into POLRESID that no
+    // refinement removed.  Rotate the linear part by the angle between the two pairs
+    // instead; V is invariant.
     pphot->k0p[ip] = en0;
     pphot->k1p[ip] = nr;
     pphot->k2p[ip] = nth;
@@ -344,14 +349,14 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
 
     Real qh = stokes[1], uh = stokes[2];
     if (qh != 0.0 || uh != 0.0) {
-      // our e_(1), e_(2) on the local orthonormal legs: coordinate components times the
+      // our e_(1), e_(2) in the local orthonormal basis: coordinate components times the
       // scale factors, i.e. what InverseTetrad would return
       Real e1[3] = {econ[IMC1][IMC1], econ[IMC1][IMC2]*r0, econ[IMC1][IMC3]*r0*sth};
       Real e2[3] = {econ[IMC2][IMC1], econ[IMC2][IMC2]*r0, econ[IMC2][IMC3]*r0*sth};
       Real n3[3] = {nr, nth, nph};
-      const Real zleg[3] = {0.0, 0.0, 1.0};
+      const Real zhat[3] = {0.0, 0.0, 1.0};
       Real lh[3], rh[3];
-      MeridianPair(n3, zleg, lh, rh);
+      MeridianPair(n3, zhat, lh, rh);
       // angle of the framework's l measured from our e_(1) toward e_(2), and the sense in
       // which (e_(1), e_(2)) turns about k relative to (l, r)
       Real cd = lh[0]*e1[0] + lh[1]*e1[1] + lh[2]*e1[2];
@@ -485,7 +490,7 @@ void MonteCarloBlock::FinalizePhoton(Photon *pphot, int ip) {
   Real nhat[3];
   DirectionInFlatFrame(this, pphot, ip, nhat);
   // The same direction, for the driver to hold the photon list's wavevector columns
-  // against: those are written on the global cartesian legs and must match this.
+  // against: those are written on the global cartesian axes and must match this.
   // Full double precision: the list stores binary doubles, and the driver compares the
   // two at round-off, so anything shorter here would be the limiting error.
   printf("KCART %.17e %.17e %.17e\n", nhat[0], nhat[1], nhat[2]);
@@ -534,11 +539,12 @@ namespace {
 //
 // Two steps, and the second is the one that distinguishes this from the snake test.
 // MCSphericalPolar::InverseTetrad carries the coordinate components onto the *local*
-// orthonormal legs (e_r, e_theta, e_phi), scaling by (1, 1, r, r sin theta).  Those legs
-// rotate along the ray, so they are not a parallel-transported frame and the tensor
-// referred to them is not constant.  The global cartesian legs are, so the orthonormal
-// components are rotated once more by R(theta,phi) -- the same rotation ToScatteringBasis
-// applies to the wavevector, here applied to a rank-two tensor as R N R^T.
+// orthonormal basis (e_r, e_theta, e_phi), scaling by (1, 1, r, r sin theta).  Those
+// vectors rotate along the ray, so they are not a parallel-transported frame and the
+// tensor referred to them is not constant.  The global cartesian axes are, so the
+// orthonormal components are rotated once more by R(theta,phi) -- the same rotation
+// ToScatteringBasis applies to the wavevector, here applied to a rank-two tensor as
+// R N R^T.
 
 void PolarizationInFlatFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
                              std::complex<Real> nflat[4][4]) {
@@ -579,11 +585,11 @@ void PolarizationInFlatFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
 //----------------------------------------------------------------------------------------
 //! \fn void DirectionInFlatFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
 //!                               Real nhat[3])
-//! \brief the photon's propagation direction as a unit vector on the global cartesian legs
+//! \brief the photon's direction as a unit vector on the global cartesian axes
 //
 // The same two steps PolarizationInFlatFrame applies to the tensor, applied to the
-// wavevector: divide out the scale factors to reach the local orthonormal legs, then
-// rotate those legs onto the global cartesian ones.  Under the general pusher the stored
+// wavevector: divide out the scale factors to reach the local orthonormal basis, then
+// rotate that basis onto the global cartesian ones.  Under the general pusher the stored
 // four-vector is in coordinate components, which is what this assumes.
 
 void DirectionInFlatFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip, Real nhat[3]) {
@@ -635,8 +641,8 @@ Real OneScatterOpacity(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
 //! \brief deterministic Thomson scatter through exactly ninety degrees
 //
 // Called with the photon in the comoving frame, k stored as a unit direction on the
-// comoving legs and the Stokes parameters referenced to the meridian plane containing the
-// frame's third spatial leg and k (see polarization.hpp).
+// comoving basis and the Stokes parameters referenced to the meridian plane containing
+// the frame's third spatial basis vector and k (see polarization.hpp).
 //
 // The outgoing direction is taken to be the meridian unit vector of the incoming ray,
 // l = normalize(z - (z.n) n).  That is perpendicular to n, so the deflection is exactly a
@@ -644,7 +650,7 @@ Real OneScatterOpacity(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
 // plane, the incoming meridian plane and the outgoing meridian plane are all the same
 // plane.  The emergent polarization of an unpolarized beam is perpendicular to the
 // scattering plane, so in that basis it is exactly Q = -1, U = V = 0, with the sign fixed
-// by StokesToTensor putting I+Q on the meridian leg.
+// by StokesToTensor putting I+Q on the meridian vector.
 //
 // Deterministic on purpose: the point is to check the frame machinery around the scatter,
 // so the scatter itself must contribute no sampling noise.
@@ -680,9 +686,9 @@ void ThomsonRightAngle(MonteCarloBlock *pmcb, Photon *pphot, int ips, int ipe) {
     Real p[3] = {n[1]*l[2] - n[2]*l[1], n[2]*l[0] - n[0]*l[2], n[0]*l[1] - n[1]*l[0]};
     Real pmag = std::sqrt(SQR(p[0]) + SQR(p[1]) + SQR(p[2]));
     for (int i = 0; i < 3; ++i) p[i] /= pmag;
-    const Real zleg[3] = {0.0, 0.0, 1.0};
+    const Real zhat[3] = {0.0, 0.0, 1.0};
     Real lo[3], ro[3];
-    MeridianPair(l, zleg, lo, ro);
+    MeridianPair(l, zhat, lo, ro);
     Real pl = p[0]*lo[0] + p[1]*lo[1] + p[2]*lo[2];
     Real pr = p[0]*ro[0] + p[1]*ro[1] + p[2]*ro[2];
 
@@ -691,9 +697,9 @@ void ThomsonRightAngle(MonteCarloBlock *pmcb, Photon *pphot, int ips, int ipe) {
     pphot->sup[ip] = 2.0*pl*pr;
     pphot->svp[ip] = 0.0;
 
-    // For a static fluid the comoving legs here are the local spherical ones, so p on
-    // the global cartesian legs is the plain rotation; FinalizePhoton holds the escaping
-    // Stokes parameters against it.
+    // For a static fluid the comoving basis vectors here are the local spherical ones, so
+    // p on the global cartesian axes is the plain rotation; FinalizePhoton holds the
+    // escaping Stokes parameters against it.
     if (vel_beta == 0.0) {
       Real cth = std::cos(pphot->x2p[ip]), sth = std::sin(pphot->x2p[ip]);
       Real cph = std::cos(pphot->x3p[ip]), sph = std::sin(pphot->x3p[ip]);

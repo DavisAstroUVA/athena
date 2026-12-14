@@ -751,11 +751,14 @@ public:
   // 11..14 the fluid's coordinate four-velocity at the cell's centre and 15 sqrt(-g)
   // there (in general relativity only), 16..21 the face factors (the face's proper area
   // times the cell's depth along its axis over the cell's proper volume), 22 the fluid's
-  // Lorentz factor against the normal observer at the centre and 23..25 its velocity on
-  // that observer's tetrad legs
+  // Lorentz factor against the normal observer at the centre, 23..25 its velocity on
+  // that observer's tetrad basis, and 26..28 the cell's depth along each axis in the
+  // fluid's frame, which the leakage rates and the face conversion take (slots 7..9
+  // hold the normal observer's depth, which the hop deposit takes with the coordinate
+  // volume)
   enum {DDMC_RATE_TOT = 6, DDMC_RATE_W = 7, DDMC_RATE_DIV = 10, DDMC_RATE_U = 11,
         DDMC_RATE_SQRTG = 15, DDMC_RATE_G = 16, DDMC_RATE_GT = 22, DDMC_RATE_BT = 23,
-        DDMC_NRATE = 26, DDMC_NRATE_LEGACY = 11};
+        DDMC_RATE_WF = 26, DDMC_NRATE = 29, DDMC_NRATE_LEGACY = 11};
   int64_t nddmc[NDDMCCOUNT];
   Real nddmc_scat; // scatterings the dwells stood for
   int64_t nddmc_cells; // diffusion cells on the block at the last build
@@ -808,13 +811,14 @@ public:
   //! along each axis (proper volume over the mean proper area of the two faces, code
   //! length), the six face factors, the fluid's four-velocity in coordinate components
   //! and its Lorentz factor and velocity on the normal observer's tetrad at the centre
-  void DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real G[6], Real ucon[4],
+  void DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real WF[3], Real G[6],
+                        Real ucon[4],
                         Real &gam_tet, Real beta_tet[3]) const;
-  //! the fluid's velocity on the normal observer's tetrad legs and its Lorentz factor
+  //! the fluid's velocity in the normal observer's tetrad and its Lorentz factor
   //! there, for the moments; false, and nothing written, when the medium is at rest
   bool DDMCCellTetradVelocity(int i3, int i2, int i1, Real beta[3], Real &gam) const;
   bool DDMCPoleFace(int i2, int side) const;
-  //! the fluid's velocity in cell (i3,i2,i1) as the walk reads it: beta on the lab legs
+  //! the fluid's velocity in cell (i3,i2,i1) as the walk reads it: beta in the lab tetrad
   //! and the Lorentz factor (in general relativity the coordinate drift u^i / u^t and
   //! u^t); false, and nothing written, when the medium is at rest
   bool DDMCCellVelocity(int i3, int i2, int i1, Real beta[3], Real &gam) const;

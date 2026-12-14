@@ -796,7 +796,9 @@ Real PhotonPusher::DDMCLineFaceRate(int i3, int i2, int i1, int face, Real x, Re
   MonteCarloBlock *pmcb = pmy_mcb;
   const int axis = face/2;
   const bool up = (face & 1) != 0;
-  const Real wc = pmcb->ddmc_rate(MonteCarloBlock::DDMC_RATE_W + axis, i3, i2, i1);
+  const Real wc = pmcb->ddmc_rate((pmy_mc->general_pusher_flag
+                                   ? MonteCarloBlock::DDMC_RATE_WF
+                                   : MonteCarloBlock::DDMC_RATE_W) + axis, i3, i2, i1);
   const int n1 = i1 + ((axis == 0) ? (up ? 1 : -1) : 0);
   const int n2 = i2 + ((axis == 1) ? (up ? 1 : -1) : 0);
   const int n3 = i3 + ((axis == 2) ? (up ? 1 : -1) : 0);

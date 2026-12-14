@@ -2957,8 +2957,8 @@ void MonteCarloBlock::ComputeTransformations() {
     // gamma*beta -- which is what the flat branch below does -- is not a Lorentz
     // transformation at all: for a static observer in Kerr-Schild the spatial part picks
     // up the shift vector and the components fail the Minkowski norm.  Instead store the
-    // covariant legs of two tetrads, so that one matrix multiply carries a coordinate
-    // four-vector straight to orthonormal components:
+    // covariant basis vectors of two tetrads, so that one matrix multiply carries a
+    // coordinate four-vector straight to orthonormal components:
     //
     //   boost_lab -> normal (Eulerian) observer; the basis lab moments are reported in.
     //   boost_cmv -> the frame vel is built on: the fluid with boosts enabled, and the
@@ -3086,7 +3086,8 @@ void MonteCarloBlock::ComputeTransformations() {
 
 void MonteCarloBlock::UpdateMomentsMRW(Photon *pphot, Real ct, Real energy,
                                        const Real beta[3], Real gam, int ip) {
-  if (!mom_flag_lab) return;
+  // the lab moments, from which the comoving ones are derived unless accumulated
+  if (!need_lab_moments) return;
   const int type = pphot->type[ip];
   const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
   // ct and energy are comoving; this is the comoving energy density estimate
@@ -3099,7 +3100,7 @@ void MonteCarloBlock::UpdateMomentsMRW(Photon *pphot, Real ct, Real energy,
     return;
   }
   // an isotropic comoving field seen from the lab (the normal observer's frame in GR),
-  // beta the fluid velocity on that frame's legs: E = g^2 (1 + b^2/3) Ec,
+  // beta the fluid velocity in that frame: E = g^2 (1 + b^2/3) Ec,
   // F^i = (4/3) g^2 b^i c Ec, P^ij = Ec (d^ij/3 + (4/3) g^2 b^i b^j)
   const Real b2 = SQR(beta[0]) + SQR(beta[1]) + SQR(beta[2]);
   const Real g2 = gam*gam;

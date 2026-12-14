@@ -35,7 +35,7 @@ struct MRWCellFrame {
   Real beta[3];      // the fluid's drift relative to the cell along the box axes, in
                      // box lengths per unit lab time (units of c); under the general
                      // pusher this is the whole coordinate drift u^i/gamma, shift included
-  Real beta_tet[3];  // the fluid's velocity on the lab tetrad legs, for the moments
+  Real beta_tet[3];  // the fluid's velocity in the lab tetrad, for the moments
   Real gam;          // its Lorentz factor against the lab (normal) observer
   Real lapse;        // lab proper time per coordinate time (1 for the legacy pushers)
   bool general;      // built by the general pusher
@@ -161,6 +161,8 @@ public:
   Real DDMCComovingEnergy(Photon *pphot, int ip);
   //! convert walker to a transport photon
   void DDMCLeave(Photon *pphot, MCRandom *pran, int ip);
+  //! the unit normal of a face of constant x^axis in the comoving frame at the photon
+  void DDMCFaceNormal(Photon *pphot, int ip, int axis, Real n[3]);
   // the frequency lattice (ddmc_line.cpp)
   //! the walker's two frequency-face rates and their sum
   Real DDMCLineRates(Photon *pphot, int ip, Real rate[2]);

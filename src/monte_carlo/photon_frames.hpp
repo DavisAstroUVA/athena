@@ -34,8 +34,8 @@ class Photon;
 //! coordinate metric. In GR the four-velocity comes from FluidFourVelocity, in
 //! flat spacetime it is vel carried onto coordinate components by the static tetrad. 
 //!
-//! econ and ecov are indexed [tetrad leg][coordinate component], for CoordinateToTetrad,
-//! TetradToCoordinate, PolarizationToTetrad and PolarizationToCoord.
+//! econ and ecov are indexed [tetrad basis vector][coordinate component], for
+//! CoordinateToTetrad, TetradToCoordinate, PolarizationToTetrad and PolarizationToCoord.
 void ComovingFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
                    Real econ[4][4], Real ecov[4][4]);
 

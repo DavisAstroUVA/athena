@@ -165,14 +165,14 @@ void Spectrum::BuildEnergyGrid(Real emin, Real emax, int nen, bool logarthmic) {
 //----------------------------------------------------------------------------------------
 //! \fn static void LocalToCartesian(MCTopology topo, Real x2, Real x3,
 //!                                  Real &k1, Real &k2, Real &k3)
-//! \brief rotate orthonormal components on the local legs onto the global cartesian ones
+//! \brief rotate orthonormal components from the local basis to the global cartesian one
 //
 // The outputs reference Q and U to the meridian plane of the global z axis, and the
 // wavevector they write has to live in the same frame or a reader cannot rebuild that
-// plane from the file.  On a spherical or cylindrical grid the local orthonormal legs
-// turn with position, so the direction is rotated here, once, at output.  Cartesian
-// topology needs nothing: its legs already are the global ones.  The components are
-// assumed to be orthonormal on entry.
+// plane from the file.  On a spherical or cylindrical grid the local orthonormal basis
+// vectors turn with position, so the direction is rotated here, once, at
+// output.  Cartesian topology needs nothing: its basis vectors already are the global
+// ones.  The components are assumed to be orthonormal on entry.
 
 static void LocalToCartesian(MCTopology topo, Real x2, Real x3,
                              Real &k1, Real &k2, Real &k3) {
@@ -504,8 +504,8 @@ void Spectrum::UpdateSpectrum(Photon *pphot, int ip) {
     // Get angle bins
     int phibin, mubin;
     if (polar_axis) {
-      // The direction on the normal observer's orthonormal legs, then rotated onto the
-      // global cartesian legs, in every topology.  Under GeneralPusher k1,k2,k3 are
+      // The direction in the normal observer's orthonormal basis, then rotated onto the
+      // global cartesian axes, in every topology.  Under GeneralPusher k1,k2,k3 are
       // contravariant coordinate components, neither orthonormal nor a unit vector, so
       // they are projected into the normal observer's frame first, which is the same one
       // PhotonList::AddPhoton writes. Cartesian topology is a no-op in the rotation, and
@@ -531,10 +531,10 @@ void Spectrum::UpdateSpectrum(Photon *pphot, int ip) {
       if (pmy_mc->topology == MCTOPO_SPHERICAL) {
         Real ksph[4];
         // Binned against the boundary normal, so the direction is wanted on the local
-        // legs e_r, e_theta, e_phi and is not rotated.  Under GeneralPusher those are the
-        // normal observer's legs, reached by the same tetrad projection the polar_axis
-        // branch uses; it replaces the flat scale factors that were written out by hand
-        // here and holds in a curved metric too.
+        // basis vectors e_r, e_theta, e_phi and is not rotated.  Under GeneralPusher
+        // those are the normal observer's basis vectors, reached by the same tetrad
+        // projection the polar_axis branch uses; it replaces the flat scale factors that
+        // were written out by hand here and holds in a curved metric too.
         if (pphot->pmy_mcb->pmy_mc->general_pusher_flag) {
           Real econ[4][4], ecov[4][4], ktet[4];
           if (!NormalFrameWavevector(pphot->pmy_mcb, pphot, ip, econ, ecov, ktet)) return;
@@ -804,13 +804,13 @@ void PhotonList::AddPhoton(Photon *pphot, int ip) {
   photons(length,n++) = pphot->x2p[ip];
   photons(length,n++) = pphot->x3p[ip];
   photons(length,n++) = pphot->x0p[ip];
-  // The wavevector goes out on the "global" cartesian legs, the frame whose z axis the
+  // The wavevector goes out on the "global" cartesian axes, the frame whose z axis the
   // Stokes parameters are referenced to, so the two columns describe the same physical
   // direction and a reader can rebuild the meridian plane from the file alone.  Under
   // the general pusher it is first projected into the normal observer's frame, which is
   // what CoherencyToObserverStokes measured against; the legacy pushers already hold an
-  // orthonormal unit direction. The local legs are then rotated onto the "global" ones,
-  // declared to the reader by the basis line in the header.
+  // orthonormal unit direction. The local basis vectors are then rotated onto the
+  // "global" ones, declared to the reader by the basis line in the header.
   const MCTopology topo = pmy_mc->topology;
   if (pmy_mc->general_pusher_flag) {
     Real econ[4][4], ecov[4][4], ktet[4];
@@ -898,9 +898,9 @@ void PhotonList::OpenAndWriteHeader(const std::string &filename, Real tint_out) 
   if (!pmy_mc->metric_params.empty())
     fprintf(fp_,"metric_params=%s\n",pmy_mc->metric_params.c_str());
   fprintf(fp_,"frame=%s\n",pmy_mc->frame_tag.c_str());
-  // The spatial basis of the wavevector columns.  Always the global cartesian legs, in
+  // The spatial basis of the wavevector columns.  Always the global cartesian axes, in
   // every topology, so that they share a frame with the Stokes parameters.  Files
-  // written before this line carry the local orthonormal legs instead, and a reader
+  // written before this line carry the local orthonormal basis instead, and a reader
   // rotates those itself; the line is what tells it not to.
   fprintf(fp_,"basis=cartesian\n");
 }
@@ -1213,11 +1213,11 @@ MCOutput::MCOutput(MonteCarlo *pmc, ParameterInput *pin) {
         // PhotonEnergyAtInfinity under relativistic_output.
         //
         // What remains is a convention, shared with PhotonList::AddPhoton: the "global
-        // z" the polar_axis binning measures against is the normal observer's third leg
-        // rotated by the flat R(theta, phi).  In a flat coordinate system that is the global z axis
-        // exactly; in a curved one it is the natural observer's-eye analogue, and it is
-        // the same axis the list's wavevector columns are written against, so spectrum
-        // and list agree with each other by construction.
+        // z" the polar_axis binning measures against is the normal observer's third basis
+        // vector rotated by the flat R(theta, phi).  In a flat coordinate system that is
+        // the global z axis exactly; in a curved one it is the natural observer's-eye
+        // analogue, and it is the same axis the list's wavevector columns are written
+        // against, so spectrum and list agree with each other by construction.
         //
         // set momentum range and polarization, logarithmic flags for spectrum constructor
         MomentumRange range;

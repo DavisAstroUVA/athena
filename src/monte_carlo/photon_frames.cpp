@@ -90,10 +90,10 @@ void PhotonFrames::Fill(MCFrame f) {
         kf[a] = 0.;
         for (int b=0; b<4; ++b) kf[a] += invtet[a][b] * kco_[b];
       }
-      // The tetrad time leg is unity for every flat coordinate system, so kf[0] == ep and
-      // dividing the spatial parts by ep is the same unit direction the legacy pushers
-      // store.  Kept in this form rather than normalized by the spatial magnitude so the
-      // arithmetic is unchanged from before this was factored out.
+      // The tetrad's timelike basis vector is d_t in every flat coordinate system, so
+      // kf[0] == ep and dividing the spatial parts by ep is the same unit direction the
+      // legacy pushers store.  Kept in this form rather than normalized by the spatial
+      // magnitude so the arithmetic is unchanged from before this was factored out.
       s.e = kf[IMC0];
       for (int i=0; i<3; ++i) s.n[i] = kf[IMC1+i]/ep;
       // InverseTetrad is evaluated at the photon, so what comes back is the direction in
@@ -131,8 +131,8 @@ void PhotonFrames::Fill(MCFrame f) {
 //!                        Real econ[4][4], Real ecov[4][4])
 //! \brief the comoving orthonormal frame at a photon; see photon_frames.hpp
 //!
-//! econ and ecov are indexed [tetrad leg][coordinate component], for CoordinateToTetrad,
-//! TetradToCoordinate, PolarizationToTetrad and PolarizationToCoord.
+//! econ and ecov are indexed [tetrad basis vector][coordinate component], for
+//! CoordinateToTetrad, TetradToCoordinate, PolarizationToTetrad and PolarizationToCoord.
 
 void ComovingFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
                    Real econ[4][4], Real ecov[4][4]) {
@@ -144,8 +144,8 @@ void ComovingFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
   x[IMC3] = pphot->x3p[ip];
   const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
 
-  // The metric at the photon rather than at the cell center, so the leg is a unit
-  // timelike vector where it is used.
+  // The metric at the photon rather than at the cell center, so the timelike basis vector
+  // is a unit timelike vector where it is used.
   Real gcov[4][4];
   pmcb->pcoord->Metric(x, gcov);
 
@@ -153,8 +153,8 @@ void ComovingFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
   if (GENERAL_RELATIVITY) {
     pmcb->FluidFourVelocity(x, i3, i2, i1, ucon);
   } else {
-    // vel is (gamma, gamma*beta^i) on the local orthonormal legs.  Carry it onto
-    // coordinate components with the static tetrad, whose legs are those of the
+    // vel is (gamma, gamma*beta^i) in the local orthonormal basis.  Carry it onto
+    // coordinate components with the static tetrad, whose basis vectors are those of the
     // orthonormal frame at rest; the boost then happens inside ConstructTetrad, by growing
     // the frame from the moving four-velocity.  Tetrad maps orthonormal to coordinate
     // components as ucon[j] = tet[j][i] vel[i], the convention TransformToCoordinate uses.
@@ -174,9 +174,10 @@ void ComovingFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
 //!        its cell center
 //
 // The moments are summed over the photons crossing a cell, so they need every
-// contribution referred to one basis.  On a curvilinear grid the orthonormal legs turn
-// with position, by the full angular width of a cell between one face and the other, so
-// the choice of basis may not be small. In flat spacetime this is an exact rotation.
+// contribution referred to one basis.  On a curvilinear grid the orthonormal basis
+// vectors turn with position, by the full angular width of a cell between one face and
+// the other, so the choice of basis may not be small. In flat spacetime this is an exact
+// rotation.
 
 void PhotonFrames::ToCellCenterBasis(Real n[3]) const {
   Coordinates *pco = pmcb_->pmy_block->pcoord;
@@ -214,10 +215,11 @@ void PhotonFrames::ToCellCenterBasis(Real n[3]) const {
 //!
 //! Both frames are orthonormal at the same event, so this is a Lorentz transformation.
 //! In general relativity it must be composed from the two tetrads rather than rebuilt as
-//! a pure boost from beta: the Gram-Schmidt legs are grown from the same coordinate trial
-//! vectors against different timelike directions, so the map is a boost composed with a
-//! rotation whenever the fluid velocity has all three spatial components.  A pure boost
-//! would leave Er correct, being a scalar, while silently rotating flux and pressure.
+//! a pure boost from beta: the Gram-Schmidt basis vectors are grown from the same
+//! coordinate trial vectors against different timelike directions, so the map is a boost
+//! composed with a rotation whenever the fluid velocity has all three spatial
+//! components.  A pure boost would leave Er correct, being a scalar, while silently
+//! rotating flux and pressure.
 
 void MonteCarloBlock::ComovingFrameMatrix(int k, int j, int i, const AthenaArray<Real> &g,
                                           const AthenaArray<Real> &gi, Real lam[4][4]) {
@@ -508,14 +510,14 @@ Real FrequencyShiftComoving(MonteCarloBlock *pmcb, Photon *pphot, int ip,
     Real kcopy[4];
     pphot->GetFourVector(ip, false, kcopy);
 
-    // Only the observer's energy is wanted, so build only the tetrad leg that carries it.
-    // ObserverEnergy reproduces ConstructTetrad + CoordinateToTetrad on this component
-    // bit for bit while skipping the Gram-Schmidt for the three spatial legs, which is
-    // roughly ten metric contractions and four square roots that never reach the answer.
-    // This sits in the general pusher's inner loop through UpdateOpacities, so the saving
-    // is what makes refreshing opacities more often than once per cell affordable.
-    // ObserverEnergy takes a mutable array (it only reads it); copy rather than
-    // const-cast, sixteen doubles.
+    // Only the observer's energy is wanted, so build only the tetrad basis vector that
+    // carries it. ObserverEnergy reproduces ConstructTetrad + CoordinateToTetrad on this
+    // component bit for bit while skipping the Gram-Schmidt for the three spatial basis
+    // vectors, which is roughly ten metric contractions and four square roots that never
+    // reach the answer. This sits in the general pusher's inner loop through
+    // UpdateOpacities, so the saving is what makes refreshing opacities more often than
+    // once per cell affordable. ObserverEnergy takes a mutable array (it only reads it);
+    // copy rather than const-cast, sixteen doubles.
     Real g[4][4];
     for (int i = 0; i < 4; i++)
       for (int j = 0; j < 4; j++) g[i][j] = gcov[i][j];
