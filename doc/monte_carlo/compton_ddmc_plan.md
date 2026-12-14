@@ -493,9 +493,10 @@ change at a hop, and the interface test in the diffusion cell's frame.
 Status (2026-12-14): items 1 to 4 built, G1 and G2 passed, G3 measured (below: the
 Kerr-Schild transport passes against its flat control; the shell's free-free soft end is
 the lattice's residence excess in the boundary cell times the absorption there, the
-albedo floor `<ddmc> albedo_min` built and shown not to be its remedy, a margin of analog
-cells against the boundary measured as the remedy and left for decision); item 5 and
-gates G4 and G5 open.  The constructor admits `<ddmc> enable` under the general
+albedo floor `<ddmc> albedo_min` built and shown not to be its remedy, the margin
+`<ddmc> margin` of analog cells against an escape boundary built, default 1, and shown
+to close the soft end on the flat and Kerr-Schild shells); item 5 and gates G4 and G5
+open.  The constructor admits `<ddmc> enable` under the general
 pusher in any spacetime and refuses it with polarization.
 
 What items 3 and 4 built.  `MonteCarloBlock::DDMCCellVelocity` and `DDMCCellGammaBeta`
@@ -728,9 +729,44 @@ is not a diffusion cell.  With the outermost cell analog the shell is right at a
 3.75 (above) and at 7.5 (`sph_leg_nx4_margin`: 0.99, 0.98, 0.995 at 0.3 to 1 keV; the
 hard bands are 2.5 to 4 percent low there with the photon counts 2 percent low, the
 lattice absorbing more at the inner absorbing face than analog at 4 cells across, the
-coarse lattice's own discretization and not a free-free effect).  A margin key is not
-built; whether it is a fixed one-cell margin against escape and absorbing boundaries
-(`<ddmc> margin`), or the generator's mask as the sphere tests use it, is the decision.
+coarse lattice's own discretization and not a free-free effect).
+
+The margin is built (2026-12-14) as `<ddmc> margin`, default 1: a cell within that
+many cells of a face of its block that is a mesh boundary whose Monte Carlo condition is
+escape is a transport cell (`DDMCMarginCell`, from `BuildDDMCRates` beside
+the generator's mask, so the ghosts across a same-level face get the answer their owner
+gives).  The margin is counted from the block's own faces, so a margin wider than a
+block is refused at start-up; `Mesh` keeps its root level and root block counts
+private, so a count from the global cell index would have needed a friend declaration
+for `MonteCarloBlock`.  An absorbing or destroying boundary is not counted, which
+departs from the proposal: the two boundary functions differ only in the status they
+set, a photon that reaches either is lost whether it walked or flew, so the dwell and the
+escape are not in competition there, and the lattice's excess residence can misjudge
+only the split between heating in the boundary cell and loss at the face; counting them
+would have made the deep absorbing base of the disk atmosphere analog at the cost of the
+whole speed-up.  A direction with one cell is skipped.  The cube and Lyman alpha drivers set the margin to
+0, since their references are the whole lattice; `sphere_compton.py` takes the default
+(its outermost cell was already masked by the radius).  Measured against the same
+analog runs as G3, the margin against the all-lattice run (margin 0, the outermost cell
+on the lattice): the flat shell under the legacy pusher 0.3 to 0.5 keV 0.86 to 1.006,
+0.5 to 0.7 0.93 to 0.975, 0.7 to 1 0.97 to 0.973 (errors 0.014 to 0.02; statistically
+the same as the run that masked the outermost cell by the radius, 0.99, 0.99, 0.99);
+the general pusher 0.89 to 0.99, 0.90 to 0.95 (2.9 sigma; the radius-masked run gave
+0.95 too), 0.98 to 0.97; the shell over 4 cells (depth 7.5) 0.66, 0.69, 0.79, 0.88 to
+1.13, 1.005, 0.995, 0.96 at 0.2 to 1 keV, the bands from 1 to 8 keV 0.96 to 0.99 as in
+the mask run, the coarse lattice's inner face; the Kerr-Schild Thomson shell 0.80,
+0.87, 0.95, 0.96 to 1.02, 0.98, 1.01, 0.95 (errors 0.014 to 0.03); the Kerr-Schild
+Compton shell 0.1 to 0.2 keV 0.018 to 0.80, 0.2 to 0.3 keV 0.60 to 0.95, 0.3 to 1 keV
+0.97 to 0.99 (the 0.05 to 0.2 keV bands hold 1 percent of the photons; the hard bands 3
+to 15 keV are 1.02 to 1.04, 2 to 3 sigma, the dwell's energy excursion of the third
+mechanism below).  Cost: the margin takes one cell layer from the lattice, 224 of 256
+on the shell; the shell runs are 8.6, 21.5 and 14.6 s legacy at 8 cells, general at 8
+and legacy at 4, against 78 and 268 s analog, and the Kerr-Schild Thomson and Compton
+shells 33 and 182 CPU seconds against 444 and 2286 analog.  With the margin at its
+default, the G2 sphere (margin 0 in its input file), the gate sphere runs and the cube
+test are bitwise or PASS as before.  The remaining 2 to 4 percent of the 0.7 to 3 keV
+bands at a cell depth of 7.5 is the lattice's own discretization at 4 cells across, not
+the boundary's.
 Under Compton a third mechanism remains in the 0.1 to 0.3 keV bands (0.01 and 0.6, the
 emitted spectrum starting at 0.3 keV): the analog escapers there are photons
 downscattered on their last scatterings before escape, and the dwell draws its energy

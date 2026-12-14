@@ -399,6 +399,11 @@ public:
   // photon's energy in the cell, at which a photon is a walker; below it a photon is
   // absorbed before it has scattered enough for the diffusion closure to hold (0: off)
   Real ddmc_albedo_min;
+  // the cells within this many cells of an escape mesh boundary are transport cells: a
+  // photon that scatters near such a face would otherwise be moved to the cell's centre
+  // at its conversion and dwell at the diffusion rate, an excess path on which it is
+  // absorbed before it escapes
+  int ddmc_margin;
   DDMCEmergence ddmc_emergence;
   bool ddmc_report;
   // The frequency lattice of a resonance line (ddmc_line.cpp): one grid of comoving
@@ -824,6 +829,9 @@ public:
   //! there, for the moments; false, and nothing written, when the medium is at rest
   bool DDMCCellTetradVelocity(int i3, int i2, int i1, Real beta[3], Real &gam) const;
   bool DDMCPoleFace(int i2, int side) const;
+  //! whether cell (i3,i2,i1), a ghost included, lies within <ddmc> margin cells of a
+  //! mesh boundary through which photons leave
+  bool DDMCMarginCell(int i3, int i2, int i1) const;
   //! the fluid's velocity in cell (i3,i2,i1) as the walk reads it: beta in the lab tetrad
   //! and the Lorentz factor (in general relativity the coordinate drift u^i / u^t and
   //! u^t); false, and nothing written, when the medium is at rest

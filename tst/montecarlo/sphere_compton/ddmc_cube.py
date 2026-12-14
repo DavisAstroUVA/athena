@@ -108,6 +108,7 @@ verbose    = true
 <ddmc>
 enable  = {'true' if ddmc else 'false'}
 tau     = {ddmc_tau}
+margin  = 0
 emergence = {emergence}
 report  = true
 

@@ -245,6 +245,7 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
   ddmc = pin->GetOrAddBoolean("ddmc","enable",false);
   ddmc_tau = pin->GetOrAddReal("ddmc","tau",3.);
   ddmc_albedo_min = pin->GetOrAddReal("ddmc","albedo_min",0.);
+  ddmc_margin = pin->GetOrAddInteger("ddmc","margin",1);
   {
     std::string rb = pin->GetOrAddString("ddmc","emergence","asymptotic");
     if (rb == "asymptotic") {
@@ -346,6 +347,22 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
       msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
           << "<ddmc> albedo_min = " << ddmc_albedo_min
           << " must lie in [0, 1)" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (ddmc_margin < 0) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> margin = " << ddmc_margin << " must be 0 or more" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    // the margin is counted from a block's own faces, so it cannot reach past a block
+    const RegionSize &bsize = pmesh->my_blocks(0)->block_size;
+    int block_width = bsize.nx1;
+    if (bsize.nx2 > 1) block_width = std::min(block_width, bsize.nx2);
+    if (bsize.nx3 > 1) block_width = std::min(block_width, bsize.nx3);
+    if (ddmc_margin > block_width) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> margin = " << ddmc_margin << " exceeds the width of a mesh block ("
+          << block_width << " cells)" << std::endl;
       ATHENA_ERROR(msg);
     }
     if (ddmc_albedo_min > 0. && ddmc_line != DDMC_LINE_NONE) {

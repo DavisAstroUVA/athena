@@ -226,6 +226,7 @@ verbose    = true
 <ddmc>
 enable     = {'true' if ddmc else 'false'}
 tau        = {ddmc_tau}
+margin     = 0
 line       = lya
 line_temp  = {temp:.6e}
 dx         = {dx:.6g}

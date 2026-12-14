@@ -47,6 +47,7 @@
 // C++ headers
 #include <algorithm>
 #include <climits>
+#include <cstdint>
 #include <cmath>
 #include <iostream>
 #include <sstream>
@@ -339,6 +340,37 @@ bool MonteCarloBlock::DDMCPoleFace(int i2, int side) const {
 }
 
 //----------------------------------------------------------------------------------------
+//! \fn bool MonteCarloBlock::DDMCMarginCell(int i3, int i2, int i1) const
+//! \brief whether cell (i3,i2,i1) lies within <ddmc> margin cells of a face of its block
+//!        that is a mesh boundary whose Monte Carlo condition is escape.  The margin is
+//!        counted from the block's own faces, which is exact while it does not exceed
+//!        the block's width (refused at start-up), and the ghost cells of a block get the
+//!        answer the neighbour that owns them would give, since same-level neighbours
+//!        share their extent in the other directions.  An absorbing or destroying
+//!        boundary is not counted: a photon reaching it is lost whether it walked or
+//!        flew, so there is no competition between the dwell and the escape for the
+//!        lattice to misjudge there
+
+bool MonteCarloBlock::DDMCMarginCell(int i3, int i2, int i1) const {
+  const int margin = pmy_mc->ddmc_margin;
+  if (margin <= 0) return false;
+  const BoundaryFlag *bcs = pmy_block->pbval->block_bcs;
+  const int dist_in[3] = {i1 - is, i2 - js, i3 - ks};
+  const int dist_out[3] = {ie - i1, je - i2, ke - i3};
+  const int ncell[3] = {nx1, nx2, nx3};
+  for (int axis=0; axis<3; ++axis) {
+    if (ncell[axis] == 1) continue;
+    const bool in_escapes = bcs[2*axis] != BoundaryFlag::block
+                            && pmy_mc->mc_bcs[2*axis] == MC_ESCAPE_BNDRY;
+    const bool out_escapes = bcs[2*axis + 1] != BoundaryFlag::block
+                             && pmy_mc->mc_bcs[2*axis + 1] == MC_ESCAPE_BNDRY;
+    if (in_escapes && dist_in[axis] < margin) return true;
+    if (out_escapes && dist_out[axis] < margin) return true;
+  }
+  return false;
+}
+
+//----------------------------------------------------------------------------------------
 //! \fn bool MonteCarloBlock::DDMCCellVelocity(int i3, int i2, int i1, Real beta[3],
 //!                                           Real &gam) const
 //! \brief the fluid velocity in cell (i3,i2,i1) as the walk reads it; see montecarlo.hpp
@@ -401,7 +433,8 @@ Real MetricDeterminant(const Real g[4][4]) {
 // other kind of face (a mesh boundary of any sort, periodic included, or a block at
 // another level) is never a diffusion cell, which makes that face a boundary face of
 // the DDMC lattice.  A cell that a problem generator's accel_mask excludes is a transport
-// cell, as it is for the random walk.
+// cell, as it is for the random walk, and so is a cell within <ddmc> margin cells of a
+// mesh boundary through which photons escape (DDMCMarginCell).
 //
 // The rates, per cm of comoving path, for the active diffusion cells only:
 //   interior face   2 / (3 Delta_c (chi_c Delta_c + chi_n Delta_n))
@@ -473,6 +506,7 @@ void MonteCarloBlock::BuildDDMCRates() {
         }
         bool diffusion = real;
         if (diffusion && use_mask && accel_mask(k,j,i) == 0) diffusion = false;
+        if (diffusion && DDMCMarginCell(k, j, i)) diffusion = false;
         if (diffusion) {
           Real W[3];
           DDMCCellWidths(k, j, i, W);
