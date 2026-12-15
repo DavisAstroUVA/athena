@@ -235,7 +235,7 @@ def resolve_metric_params(phots, **kwargs):
     supplied by hand and cannot silently disagree with the run that produced the file.  An
     explicit keyword still wins, because lists written before the header carried the field
     have no parameters at all, but a value that contradicts the file is reported rather
-    than quietly honoured.
+    than quietly honored.
     """
     params = getattr(phots, 'metric_params', None) or {}
 

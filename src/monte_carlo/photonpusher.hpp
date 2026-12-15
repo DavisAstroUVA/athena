@@ -145,13 +145,13 @@ public:
   void DDMCAdvect(Photon *pphot, MCRandom *pran, int ip, int face);
   //! whether a photon of comoving energy e can be a walker in cell (i3,i2,i1)
   bool DDMCIsNode(int i3, int i2, int i1, Real e);
-  void DDMCPlaceAtCentre(Photon *pphot, int ip, int i3, int i2, int i1);
+  void DDMCPlaceAtCenter(Photon *pphot, int ip, int i3, int i2, int i1);
   void DDMCSetWalker(Photon *pphot, int ip, bool comoving = false);
   //! the walker's six face rates and their sum
   Real DDMCRates(Photon *pphot, int ip, Real rate[6]);
   //! the total extinction of cell (n3,n2,n1) at the photon's energy: the walker's bin
   //! value, or with photon = true the value at its own frequency
-  Real DDMCNeighbourExtinction(Photon *pphot, int ip, int n3, int n2, int n1,
+  Real DDMCNeighborExtinction(Photon *pphot, int ip, int n3, int n2, int n1,
                                bool photon = false);
   //! the extinction that weights a face crossing's force deposit in cell (i3,i2,i1)
   Real DDMCDepositExtinction(Photon *pphot, int ip, int i3, int i2, int i1);

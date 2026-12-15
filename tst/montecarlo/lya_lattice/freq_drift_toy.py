@@ -50,7 +50,7 @@ import argparse
 import numpy as np
 
 A = 0.0149          # Voigt a at 10 K
-TAU0 = 1.e6         # line-centre depth over R0
+TAU0 = 1.e6         # line-center depth over R0
 XCW = 2.6           # core-wing transition at this a
 CORE = 3.3          # the core bin's half-width
 DX = 5.2            # wing bin width (0.21 (a tau0)^(1/3) at a tau0 = 1.5e4)

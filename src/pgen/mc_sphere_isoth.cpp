@@ -99,7 +99,7 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   Real kappaes = sigmat * (1. + 2.*heabund) / (mp * (1.+4.*heabund) );
 
   Real rho = tau / (kappaes * rad0);
-  // Cells whose centre lies outside the sphere get a density floor (a single cell
+  // Cells whose center lies outside the sphere get a density floor (a single cell
   // holding the whole sphere is inside) and no velocity; the escape surface at rad0
   // keeps photons out of the floor region anyway.  The floor has to stay above the
   // hydro density floor: a cell floored up in density keeps its momentum, and the
@@ -303,7 +303,7 @@ void MonteCarloBlock::MonteCarloProblemGenerator(ParameterInput *pin) {
   // The random-walk step and the DDMC lattice are for cells wholly inside the
   // sphere: a cell the escape surface cuts is not the uniform medium either assumes.
   // Over the ghost cells too, so that the DDMC lattice reads the same mask for a
-  // neighbour's cell as that neighbour does
+  // neighbor's cell as that neighbor does
   if (accel_mask.GetSize() > 0) {
     for (int k=0; k<accel_mask.GetDim3(); k++) {
       for (int j=0; j<accel_mask.GetDim2(); j++) {
@@ -326,7 +326,7 @@ void MonteCarloBlock::MonteCarloProblemGenerator(ParameterInput *pin) {
   }
 
   // Report the volume actually laid down inside the sphere, since the cells are in or
-  // out by their centres
+  // out by their centers
   Real vin = 0.;
   for (int k=ks; k<=ke; k++)
     for (int j=js; j<=je; j++)

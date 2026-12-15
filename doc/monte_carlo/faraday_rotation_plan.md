@@ -46,7 +46,7 @@ The transport was deliberately factored so this term has an obvious home.
 | `GeneralPusher::ConnectionContraction` | `generalpusher.cpp` | builds `A^i_k` at the photon's state; depends on position and k only |
 | `GeneralPusher::ApplyPolarizationRate` | `generalpusher.cpp` | applies a rate to a given tensor |
 | `GeneralPusher::AdvanceStep` | `generalpusher.cpp` | Heun predictor / `RK4Step` / corrector |
-| `MonteCarloBlock::bcc` | `montecarloblock.cpp` | cell-centred B, shallow slice of `pfield->bcc` |
+| `MonteCarloBlock::bcc` | `montecarloblock.cpp` | cell-centered B, shallow slice of `pfield->bcc` |
 | `MeridianPair`, `WriteMeridianStokes` | `polarization.cpp` | the basis Stokes parameters are referenced to |
 
 The natural insertion point is inside the rate: `ApplyPolarizationRate` gains a plasma
@@ -67,7 +67,7 @@ photon's state, so a Faraday term that depends on position, k and the local fiel
 **not** by itself break the order.
 
 The real hazard is **stiffness**. Faraday rotation angle per step goes as `rho_V * dl`,
-and in a dense magnetised plasma this can be many radians across one step. An explicit
+and in a dense magnetized plasma this can be many radians across one step. An explicit
 integrator does not merely lose accuracy there, it produces nonsense, and refining the
 step until it is resolved can be ruinously expensive. `grtrans` and `ipole` both handle
 this by treating the rotation analytically over a step rather than integrating it.
@@ -94,7 +94,7 @@ becomes intolerable. That number decides whether (b) or (c) is needed.
 
 ## 4. What has to be built
 
-1. **B field in the fluid frame.** `bcc` is the cell-centred lab-frame field. The transfer
+1. **B field in the fluid frame.** `bcc` is the cell-centered lab-frame field. The transfer
    coefficients need `b^mu` in the comoving frame, and its component projected transverse
    to k. The tetrad machinery for this exists (`ConstructTetrad`, `CoordinateToTetrad`);
    what does not exist is any B-field frame transform in the Monte Carlo module.

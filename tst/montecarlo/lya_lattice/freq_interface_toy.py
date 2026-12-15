@@ -2,9 +2,9 @@
 """
 The frequency interface of the DDMC line lattice in one dimension, without transport:
 a diffusion in x on [0, L] with coefficient D = 1/2 (the Lyman alpha wing kernel, unit
-variance per scattering, drift and gradient of the coefficient cancelling), born in
+variance per scattering, drift and gradient of the coefficient canceling), born in
 [0, dx], reflecting at 0 and absorbed at L.  Below xe the walk is the lattice (bins of
-width dx, the finite-difference rate 1 / (2 dx^2) into each neighbour per unit time),
+width dx, the finite-difference rate 1 / (2 dx^2) into each neighbor per unit time),
 above xe it is kinetic (Gaussian unit steps at unit rate).  The mean time to absorption
 is compared with the exact (L^2 - x0^2) / (2 D) for the entry rules at xe:
 

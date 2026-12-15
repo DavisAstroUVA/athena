@@ -9,7 +9,7 @@ Spacetime is flat, so this must reproduce the cartesian boosts test answer exact
 same er0, and the same boosted moments when the fluid moves.  What differs is the code
 path: geodesic integration, ConstructTetrad, the GR branches of the frame transforms, and
 the general-pusher branches of UpdateMoments.  Any disagreement with tst/montecarlo/boosts
-is a bug in that machinery, not a modelling difference.
+is a bug in that machinery, not a modeling difference.
 
 Deliberately kept structurally identical to boosts/convergence_dd.py -- only
 write_athinput really differs -- so the two can be diffed and their outputs compared

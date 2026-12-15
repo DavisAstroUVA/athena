@@ -151,7 +151,7 @@ static bool MeridianBasis(MonteCarloBlock *pmcb, Photon *pphot, int ip,
 // formula approached along the phi = 0 meridian, l -> -sign(zref.n) x-hat with x-hat the
 // frame's first basis vector, which is also the convention ScatterThomsonPolarized falls
 // back to when its own azimuth is undefined (phio = 0 for sin(theta) = 0).  Any fixed
-// choice would close the round trip; this one is continuous with the neighbouring
+// choice would close the round trip; this one is continuous with the neighboring
 // directions. Should n be parallel to the first basis vector as well -- impossible while
 // it is also parallel to zref, but guarded -- the second basis vector is used instead.
 

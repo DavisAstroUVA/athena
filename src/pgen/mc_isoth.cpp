@@ -294,7 +294,7 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin){
   AllocateUserMoments(2);
   EnrollUserMoment(0, JMeanOpacity, "kapJ");
   EnrollUserMoment(1, AverageEnergy, "eave");
-  // A grey absorber with absorption = user: the opacity is kappa_abs times the cgs
+  // A gray absorber with absorption = user: the opacity is kappa_abs times the cgs
   // density; the module's own source-term update deposits what the photons lose
   // (tst/montecarlo/coupling).
   kappa_abs = pin->GetOrAddReal("problem", "kappa_abs", 0.);

@@ -314,7 +314,7 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
                 << kgreens->nq << " levels" << std::endl;
   }
   if (ddmc) {
-    // What this build of the DDMC lattice covers: grey leakage with Thomson, isotropic or
+    // What this build of the DDMC lattice covers: gray leakage with Thomson, isotropic or
     // Compton scattering in the legacy pushers; it does not combine with the random
     // walk, whose domain it contains
     std::stringstream msg;
@@ -368,7 +368,7 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
     }
     if (ddmc_albedo_min > 0. && ddmc_line != DDMC_LINE_NONE) {
       msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
-          << "<ddmc> albedo_min applies to the grey lattice, not to line = lya"
+          << "<ddmc> albedo_min applies to the gray lattice, not to line = lya"
           << std::endl;
       ATHENA_ERROR(msg);
     }
@@ -1066,7 +1066,7 @@ void MonteCarlo::SetCoordinateSystem(ParameterInput *pin) {
           << "Set <montecarlo>/mc_coord to one of: kerr_schild_cartesian, snake."
           << std::endl
           << "Note that this previously defaulted to kerr_schild_cartesian; set that "
-          << "explicitly to reproduce the old behaviour." << std::endl;
+          << "explicitly to reproduce the old behavior." << std::endl;
       ATHENA_ERROR(msg);
     }
     coord_system = implied;
@@ -1100,7 +1100,7 @@ void MonteCarlo::SetCoordinateSystem(ParameterInput *pin) {
   }
 
   // The pusher is chosen from the coordinate system, not from general_pusher_flag: the
-  // MonteCarloBlock constructor honours the flag only for Cartesian and spherical-polar
+  // MonteCarloBlock constructor honors the flag only for Cartesian and spherical-polar
   // and builds a GeneralPusher unconditionally for everything else.  The flag still
   // selects the four-vector storage convention and gates the polarization and frame
   // machinery, so the two must agree.  Reject rather than silently correct: the flag also
@@ -1550,9 +1550,9 @@ void MonteCarlo::DistributeSamples(int etype) {
                 << std::endl;
     std::cout << "Minimum weight: " << my_blocks(0)->minweight << std::endl;
     if (wwin_top > 0. || wwin_bottom > 0.)
-      std::cout << "Weight window: split above " << wwin_top << " x centre into at most "
-                << wwin_max_split << ", roulette below " << wwin_bottom << " x centre, "
-                << (wwin_energy ? "centre per energy group" : "centre per cell")
+      std::cout << "Weight window: split above " << wwin_top << " x center into at most "
+                << wwin_max_split << ", roulette below " << wwin_bottom << " x center, "
+                << (wwin_energy ? "center per energy group" : "center per cell")
                 << (wwin_interp ? ", interpolated" : "") << std::endl;
     if (stretch != 1.) {
       std::cout << "Path stretching: extinction x " << stretch

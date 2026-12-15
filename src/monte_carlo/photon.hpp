@@ -165,7 +165,7 @@ public:
   std::vector<Real> &strp;
   //! optical depth left in the current flight
   std::vector<Real> &taup;
-  //! weight over the cell's window centre at emission; the weight window keeps this
+  //! weight over the cell's window center at emission; the weight window keeps this
   //! ratio within its bounds as the photon moves between cells and energy groups
   std::vector<Real> &wrefp;
   //! table opacities with two_band: the band rank in [0, 1); below the cell's high-band

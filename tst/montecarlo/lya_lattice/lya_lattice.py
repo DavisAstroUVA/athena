@@ -3,9 +3,9 @@
 The frequency lattice of discrete diffusion (<ddmc> line = lya, phase R1 of
 compton_ddmc_plan.md) on the uniform Lyman alpha medium of mc_lya_lattice: a slab (the
 mesh one cell wide in two periodic directions, escape in the third, the escape sphere
-pushed past the mesh) and a sphere (the cells of a cube whose centres lie inside the
+pushed past the mesh) and a sphere (the cells of a cube whose centers lie inside the
 escape surface, the exact solution taken at the radius of their volume),
-a point source at the centre at line centre.  Four checks:
+a point source at the center at line center.  Four checks:
 
   slab      the lattice against Neufeld (1990), J(x) ~ x^2 sech(sqrt(pi^3/54) |x|^3 / a tau0),
             at --atau (default 1e5 1e6 1e7): the median of |x| of the escapers against
@@ -42,7 +42,7 @@ a point source at the centre at line centre.  Four checks:
             and --temp-core, from the mclab and mcsrc outputs (the binary built with
             -hdf5), the lattice at --nz (--nphot-force-lattice photons) against one
             analog run (--nphot-force), on a mesh shifted by half a cell so that the
-            source sits at a cell centre (on a face the lattice moves it half a cell):
+            source sits at a cell center (on a face the lattice moves it half a cell):
             the lattice's flux flat within each half of the slab to --gate-flux, the
             force integrated over each half within --gate-analog sigma of the analog
             one, and the rms of the per-cell pulls (the difference over the combined
@@ -62,10 +62,10 @@ a point source at the centre at line centre.  Four checks:
             it at 3 sigma on one half while the lattice force sat on the closure), plus
             the regime (every cell a diffusion cell with a partial core and no wing
             node) and momentum conservation: the lattice
-            force integrated between the centres of the cell next to the source and the
+            force integrated between the centers of the cell next to the source and the
             cell next to the edge of each half against (E_a - E_b)/3 of the analog
             energy density, which is measured far better than the analog force (a sum
-            of positive path lengths against the residual of a cancelling sum over the
+            of positive path lengths against the residual of a canceling sum over the
             core scatterings), within --gate-analog sigma; the lattice force per cell
             against -dE/dx/3 of the analog and the energy density are reported.  A
             whole-core slab (--core-coreforce 2.5 at the same depth) is the other
@@ -149,15 +149,15 @@ def write_deck(filename, name, geometry, temp, tau0, nphot, iseed, ddmc, dx, xma
                nr=32, ntheta=1, shift=False, moments=False):
     """the slab: nz cells along x1 over +-R0, one periodic cell of 100 R0 in x2 and x3,
     escape at the x1 faces, the escape sphere at 100 R0; the sphere: nx^3 cells over
-    +-1.25 R0 offset half a cell so the origin is a cell centre, escape at R0; the
+    +-1.25 R0 offset half a cell so the origin is a cell center, escape at R0; the
     rsphere (spherical polar, the binary of --path-spherical): nr radial cells from
     RIN R0 to R0, the source at the inner edge behind a reflecting boundary, escape at
     R0, ntheta cells in theta between reflecting boundaries at the poles and ntheta
     periodic cells in phi (the spherical-polar pusher needs both angular directions
-    resolved).  The deck's tau is the line-centre depth over the escape radius, so the
+    resolved).  The deck's tau is the line-center depth over the escape radius, so the
     slab scales it.  vel > 0 (units of c) is a homologous expansion with that velocity
     at the radius, with boosts on.  shift moves the slab's mesh by half a cell so that
-    the source at the origin is at a cell centre instead of on a face; moments adds the
+    the source at the origin is at a cell center instead of on a face; moments adds the
     mclab and mcsrc outputs (HDF5)"""
     # the kinetic visit table of the core node, built once per temperature and core width
     # and shared by every run of the work directory
@@ -393,7 +393,7 @@ def check_exact(args, geometry, atau, nz, dxf, label, iseed, nphot=None):
                nr=nz, ntheta=args.ntheta)
     files, rep = run(args, wd, deck, name, args.mcranks, spherical=(geometry == 'rsphere'))
     x, path, nsc = load(files, temp)
-    # the sphere's medium is the cells whose centres lie inside R0, so the exact solution
+    # the sphere's medium is the cells whose centers lie inside R0, so the exact solution
     # is taken at the radius of a sphere of their volume
     atau_ref = atau
     if geometry == 'sphere':
@@ -430,7 +430,7 @@ def check_exact(args, geometry, atau, nz, dxf, label, iseed, nphot=None):
 
 
 def load_moments(runs):
-    """the cell-centred profiles along x1 of the slab's mclab and mcsrc outputs: x1v,
+    """the cell-centered profiles along x1 of the slab's mclab and mcsrc outputs: x1v,
     the energy density E, the flux F1, the flux force f1 and its error, as float64,
     averaged over runs, a list of (workdir, name) of independent runs of one deck; with
     more than one, Eerr and Ferr are the scatter between the runs over sqrt(nrun), ferr
@@ -479,7 +479,7 @@ def check_force(args, lat, ana, scale, gate_direct=True):
     x = ana['x']
     w = x[1] - x[0]
     isrc = int(np.argmin(np.abs(x)))
-    # the halves by index about the source cell, whose centre is zero only to rounding
+    # the halves by index about the source cell, whose center is zero only to rounding
     idx_all = np.arange(x.size)
     halves = {'x<0': idx_all < isrc, 'x>0': idx_all > isrc}
     ok = True
@@ -534,7 +534,7 @@ def check_force(args, lat, ana, scale, gate_direct=True):
 
 def check_closure(args, lat, ana, scale):
     """momentum conservation in the static slab: the force integrated between two cell
-    centres equals the difference of the zz pressure, E/3 in the diffusive interior.
+    centers equals the difference of the zz pressure, E/3 in the diffusive interior.
     The lattice force (scaled by scale), integrated from the cell next to the source to
     the cell next to the edge of each half, against (E_a - E_b)/3 of the analog energy
     density, whose error is the scatter between the intervals; the per-cell lattice
@@ -551,7 +551,7 @@ def check_closure(args, lat, ana, scale):
             continue
         a, b = idx[0], idx[-1]
         wt = np.ones(idx.size)
-        wt[[0, -1]] = 0.5   # between the two centres
+        wt[[0, -1]] = 0.5   # between the two centers
         target = (ana['E'][a] - ana['E'][b])/3.
         terr = np.sqrt(ana['Eerr'][a]**2 + ana['Eerr'][b]**2)/3.
         rec = {}
@@ -568,7 +568,7 @@ def check_closure(args, lat, ana, scale):
               f"lattice force integrated {fl:.4e} +- {el:.1e}, ratio {fl/target:.4f}, "
               f"pull {pull:+.2f} (gate {args.gate_analog}); the analog force integrated "
               f"{fa:.4e} +- {ea:.1e}, ratio {fa/target:.4f}  {'ok' if ok_half else 'OFF'}")
-    # the lattice force per cell against the centred gradient of the analog E, over
+    # the lattice force per cell against the centered gradient of the analog E, over
     # the cells whose stencil touches neither the source cell nor an edge
     grad = np.full(x.size, np.nan)
     gerr = np.full(x.size, np.nan)
@@ -593,7 +593,7 @@ def plot_moments(lat, ana, scale, filename, title):
     cells from the source: the energy density and the flux of the analog (its error the
     scatter between runs) and of the lattice (scaled by scale), and the flux force of
     both with the error the code reports beside the diffusion closure -dE/dx/3 of each
-    run's own energy density (the centred gradient, the analog's with its error band)"""
+    run's own energy density (the centered gradient, the analog's with its error band)"""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -665,18 +665,18 @@ def parse_args(argv=None):
     ap.add_argument('--temp-analog', type=float, default=10.)
     ap.add_argument('--nphot-analog', type=int, default=1000)
     ap.add_argument('--tau-core', type=float, nargs='+', default=[1.e4, 1.e5],
-                    help='line-centre depths of the coreedge slabs')
+                    help='line-center depths of the coreedge slabs')
     ap.add_argument('--temp-core', type=float, default=1.e4)
     ap.add_argument('--nz-core', type=int, nargs='+', default=[8, 32],
                     help='cells across the slab of the coreedge lattice runs')
     ap.add_argument('--nphot-core', type=int, default=1000)
     ap.add_argument('--tau-force', type=float, default=1.e4,
-                    help='line-centre depth of the force slab')
+                    help='line-center depth of the force slab')
     ap.add_argument('--nphot-force', type=int, default=10000,
                     help='analog photons of the force check')
     ap.add_argument('--nphot-force-lattice', type=int, default=100000)
     ap.add_argument('--tau-coreforce', type=float, default=1.2e4,
-                    help='line-centre depth of the core force slab')
+                    help='line-center depth of the core force slab')
     ap.add_argument('--nz-coreforce', type=int, default=32,
                     help='cells across the core force slab')
     ap.add_argument('--core-coreforce', type=float, default=3.3,

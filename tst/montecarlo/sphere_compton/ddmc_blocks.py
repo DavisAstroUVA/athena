@@ -62,7 +62,7 @@ def write_deck(args, workdir, mb, ddmc, repack=None, refine=False, mcranks=1):
         text = text.replace('<problem>', f"<loadbalancing>\ntest_repack = {repack}\n\n<problem>", 1)
     if refine:
         # a cube of side 0.5 R in the octant x, y, z < 0, inside the sphere and off the
-        # source at the centre, refined one level
+        # source at the center, refined one level
         radius = float(re.search(r'^radius\s*=\s*([0-9.eE+-]+)', text, re.M).group(1))
         lo, hi = -0.6*radius, -0.1*radius
         text = text.replace('<mesh>', '<mesh>\nrefinement = static', 1)

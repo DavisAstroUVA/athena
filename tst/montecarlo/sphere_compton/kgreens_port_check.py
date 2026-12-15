@@ -4,7 +4,7 @@
 Check the C++ port of the Kompaneets table sampler (src/monte_carlo/kgreens.cpp) against
 the Python reference (kompaneets_greens.Sampler) on the cases of
 doc/monte_carlo/kompaneets/KGREENS_TABLE_FORMAT.md Section 7 plus a sweep of random
-points, including the neighbourhood of dead cells and 0 < lam < lam[1].
+points, including the neighborhood of dead cells and 0 < lam < lam[1].
 
     python kgreens_port_check.py kgreens_table_ff.npz [--bin kgreens_table_ff.bin]
                                  [--npts 2000] [--workdir DIR]

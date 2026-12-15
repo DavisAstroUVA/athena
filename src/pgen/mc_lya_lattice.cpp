@@ -6,7 +6,7 @@
 //! \file mc_lya_lattice.cpp
 //! \brief Monte Carlo through a uniform isothermal medium of neutral hydrogen with Lyman
 //!        alpha scattering: a point source at the origin and an escape surface at
-//!        <problem> radius.  The medium is the cells whose centres lie inside the radius
+//!        <problem> radius.  The medium is the cells whose centers lie inside the radius
 //!        (the rest of the mesh is empty to a factor 1e-20), so that every medium cell
 //!        can be a cell of the DDMC lattice and the escape surface runs through the
 //!        empty cells beyond; with the radius pushed past the mesh the medium fills it
@@ -88,14 +88,14 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   Real gamma = peos->GetGamma();
   vel *= c;
 
-  // the line-centre optical depth tau over the radius sets the density: the
-  // line-centre cross section with H(a, 0) = 1, and species(0) = rho / m_p
+  // the line-center optical depth tau over the radius sets the density: the
+  // line-center cross section with H(a, 0) = 1, and species(0) = rho / m_p
   Real mass = MCConstants::mp_cgs;
   Real vth = std::sqrt(2.*MCConstants::kb_cgs*temp/MCConstants::mH_cgs);
   Real dopw = MCConstants::nu_lya*vth/c;
   Real kappa = ResLinePre()/(mass*std::sqrt(PI)*dopw);
   Real rho0 = tau/(kappa*rad0);
-  // the cells whose centres lie outside the radius hold 1e-20 of the density, which the
+  // the cells whose centers lie outside the radius hold 1e-20 of the density, which the
   // floors of the equation of state must admit (the default dfloor is 3.5e-18 in cgs)
   bool empty = false;
   if (COORDINATE_SYSTEM == "cartesian") {
@@ -126,7 +126,7 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   for (int k=ks; k<=ke; k++) {
     for (int j=js; j<=je; j++) {
       for (int i=is; i<=ie; i++) {
-        // the medium is the cells whose centres lie inside the radius
+        // the medium is the cells whose centers lie inside the radius
         Real rc = 0.;
         if (COORDINATE_SYSTEM == "cartesian")
           rc = std::sqrt(SQR(pcoord->x1v(i)) + SQR(pcoord->x2v(j)) + SQR(pcoord->x3v(k)));
@@ -196,7 +196,7 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin){
 
 void MonteCarloBlock::MonteCarloProblemGenerator(ParameterInput *pin) {
 
-  // the source energy, x0 Doppler widths from the line centre at the gas temperature
+  // the source energy, x0 Doppler widths from the line center at the gas temperature
   Real x0 = pin->GetReal("problem","x0");
   Real temp = pin->GetReal("problem","temp");
   Real vth = std::sqrt(2.*MCConstants::kb_cgs*temp/MCConstants::mH_cgs);
@@ -209,7 +209,7 @@ void MonteCarloBlock::MonteCarloProblemGenerator(ParameterInput *pin) {
   const int64_t nphot = pin->GetInteger64("montecarlo","nphot");
   if (COORDINATE_SYSTEM == "cartesian") {
     rad0 = pin->GetReal("problem","radius");
-    // Whether this block holds the origin, which is assumed to be a cell centre when
+    // Whether this block holds the origin, which is assumed to be a cell center when
     // more than one cell is specified in a direction; the point source goes to that block
     int i1start = -1, i2start = -1, i3start = -1;
     for (int i=is; i<=ie; i++)
@@ -345,7 +345,7 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
 namespace {
 
 //! the escape surface at rad0: a photon beyond it is backed up to the surface along its
-//! direction and escapes.  A walker has no direction and sits at the centre of a medium
+//! direction and escapes.  A walker has no direction and sits at the center of a medium
 //! cell, which is inside the surface, so it is left alone
 void SphericalEscape(MonteCarloBlock *pmcb, Photon *pphot, PhotonPusher *ppusher,
                      int ip) {

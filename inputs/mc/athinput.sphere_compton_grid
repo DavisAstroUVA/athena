@@ -1,7 +1,7 @@
 <comment>
 problem   = The Compton sphere of athinput.sphere_compton laid over 32^3 cells in eight
-            meshblocks, the grid offset by half a cell so the origin is a cell centre;
-            cells are in the sphere by their centres and the escape surface stays at
+            meshblocks, the grid offset by half a cell so the origin is a cell center;
+            cells are in the sphere by their centers and the escape surface stays at
             radius.  Same comparison, now with cell and block crossings.
 configure = --prob=mc_sphere_isoth -mc -mpi -hdf5
 
@@ -60,5 +60,5 @@ temp     = 1.1865e7    # K; theta = 2e-3
 tau      = 15.         # Thomson optical depth of the sphere
 x0       = 1.          # photon energy at birth in kT
 radius   = 1.e10       # cm
-srcdist  = false       # point source at the centre
+srcdist  = false       # point source at the center
 heabund  = 0.09

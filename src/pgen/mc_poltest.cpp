@@ -439,7 +439,7 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
 void MonteCarloBlock::FinalizePhoton(Photon *pphot, int ip) {
 
   // Transport residual: max |N_flat(final) - N_flat(initial)| over all sixteen components,
-  // normalised by the largest initial component.  Exactly zero is required in flat
+  // normalized by the largest initial component.  Exactly zero is required in flat
   // spacetime; what is left is the integrator's truncation error, so this should fall as
   // the step size is reduced.
   if (nflat0_set) {

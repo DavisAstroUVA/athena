@@ -10,7 +10,7 @@ the rest can be picked up without re-deriving the context.
 
 On the gid/file-index question of section 2: measured on the real snapshot, the mapping is
 the identity for all 83231 blocks, as the argument there predicts. `MCGridFile::FileIndex`
-therefore changes no behaviour today. It is kept because the identity holds only as long
+therefore changes no behavior today. It is kept because the identity holds only as long
 as the writer and the reader both order blocks by `MeshBlockTree::GetMeshBlockList`, which
 no part of the athdf format guarantees, and because a silent mismatch would misattribute
 every cell in the run.
@@ -358,7 +358,7 @@ comparing the horizontally averaged `Ermc(z)` from an SMR run against a uniform 
 photons, two seeds:
 
 - **`E_r` is continuous across the interface.**  The last coarse layer below z = 5e10 and
-  the first fine layer above it read 7088 and 7185, on a profile whose neighbouring layers
+  the first fine layer above it read 7088 and 7185, on a profile whose neighboring layers
   differ by about that much anyway.  A level-dependent error in the `1/(tint*vol)`
   normalization would show as a factor of two or eight here, and there is none.
 - **The profiles agree within run-to-run noise.**  Two uniform runs that differ only in
@@ -395,7 +395,7 @@ is exact.
 
 The restriction figure agrees with the analytic prediction to four significant figures,
 which is what it should be: restriction produces a cell *average* and the analytic profile
-gives a point value at the cell centre, and the difference between them is exactly
+gives a point value at the cell center, and the difference between them is exactly
 `(dz/4 l0)^2 / 2` for an exponential.  Both operators converge at second order.  There are
 no zeros, no uninitialized ghosts and no one-cell offsets.  **Prolongation and restriction
 at level jumps are correct.**

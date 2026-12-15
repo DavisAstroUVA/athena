@@ -152,7 +152,7 @@ def main():
     # a genuinely different grid topology must be rejected ...
     write(p("bad_coord.athdf"), rgs, mbs, uni, flat_l, flat_o, "spherical_polar")
     # ... while a different name for the same topology must not be.  This is the
-    # AthenaK case: such a snapshot is labelled "cartesian" even when the run was
+    # AthenaK case: such a snapshot is labeled "cartesian" even when the run was
     # general-relativistic, because the name records the grid, not the spacetime.
     write(p("coord_compatible.athdf"), rgs, mbs, uni, flat_l, flat_o, "minkowski")
 

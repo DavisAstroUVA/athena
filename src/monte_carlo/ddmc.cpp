@@ -11,7 +11,7 @@
 // diffusion cell. A photon in one is a walker (Photon::ddmcp set): it carries no
 // direction, and instead of flying it dwells for an exponential time at the cell's total
 // leakage rate and hops through a face chosen in proportion to the face rates.  A hop
-// into another diffusion cell is a move to that cell's centre; a hop through any other
+// into another diffusion cell is a move to that cell's center; a hop through any other
 // face (a transport cell, a mesh boundary, a block at another refinement level) is its
 // emergence as a transport photon on that face.  A transport photon that reaches the
 // face of a diffusion cell is converted with the probability of the asymptotic
@@ -127,8 +127,8 @@ Real SampleAsymptoticMu(Real xi) {
 }
 
 //! The drift of a walker along one axis: the fluid's gamma beta varies linearly across
-//! the cell, gb + grad u with u the offset from the centre, so that at the faces it is
-//! the mean of the cell's value and the neighbour's.  DriftTime is the comoving path
+//! the cell, gb + grad u with u the offset from the center, so that at the faces it is
+//! the mean of the cell's value and the neighbor's.  DriftTime is the comoving path
 //! at which a walker at u0 reaches uf, HUGE_NUMBER when the flow turns before it does;
 //! DriftMove the offset after a comoving path ct.
 Real DriftTime(Real gb, Real grad, Real u0, Real uf) {
@@ -148,7 +148,7 @@ Real DriftMove(Real gb, Real grad, Real u0, Real ct) {
 
 //----------------------------------------------------------------------------------------
 //! \fn void MonteCarloBlock::DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const
-//! \brief the widths of a cell along its three coordinate directions at its centre, in
+//! \brief the widths of a cell along its three coordinate directions at its center, in
 //!        code length; a spherical-polar cell is the box dr x r dtheta x r sin(theta)
 //!        dphi.  Under the general pusher the depths in the fluid's frame the build
 //!        stored, the ones the leakage rates and the face conversion take
@@ -209,7 +209,7 @@ void MonteCarloBlock::DDMCFaceFactors(int i3, int i2, int i1, Real g[6]) const {
 //!        areas are the normal observer's proper ones, the spatial metric's determinant
 //!        integrated over the cell and over each face by two-point Gauss quadrature
 //!        along each coordinate (exact for the r^2 of a spherical cell, and the
-//!        innermost cells need it: the value at the centre is a quarter low in the
+//!        innermost cells need it: the value at the center is a quarter low in the
 //!        first cell from the origin); the widths are the volume over the mean area of
 //!        the pair of faces; WF is the depth along each axis in the fluid's frame,
 //!        the coordinate width over the magnitude of the coordinate's gradient on the
@@ -345,7 +345,7 @@ bool MonteCarloBlock::DDMCPoleFace(int i2, int side) const {
 //!        that is a mesh boundary whose Monte Carlo condition is escape.  The margin is
 //!        counted from the block's own faces, which is exact while it does not exceed
 //!        the block's width (refused at start-up), and the ghost cells of a block get the
-//!        answer the neighbour that owns them would give, since same-level neighbours
+//!        answer the neighbor that owns them would give, since same-level neighbors
 //!        share their extent in the other directions.  An absorbing or destroying
 //!        boundary is not counted: a photon reaching it is lost whether it walked or
 //!        flew, so there is no competition between the dwell and the escape for the
@@ -426,8 +426,8 @@ Real MetricDeterminant(const Real g[4][4]) {
 //! \brief which cells are diffusion cells and the leakage rates of each
 //
 // ddmc_cell, the flag that marks the diffusion cells (1) among the transport cells (0),
-// covers the ghost cells too: a ghost cell across a block face whose neighbour is at the
-// same refinement level is tested like an active cell, on the neighbour's values that
+// covers the ghost cells too: a ghost cell across a block face whose neighbor is at the
+// same refinement level is tested like an active cell, on the neighbor's values that
 // the mesh put in the ghost zone, so a walker can hop into it (and be buffered to that
 // block) and a transport photon can convert at that face.  A ghost cell beyond any
 // other kind of face (a mesh boundary of any sort, periodic included, or a block at
@@ -442,7 +442,8 @@ Real MetricDeterminant(const Real g[4][4]) {
 // with chi the Thomson extinction and Delta the width along the face's axis, in cm; a
 // direction the mesh does not resolve (one cell) has no rate.  Slots 0..5 are the
 // faces (-x1, +x1, -x2, +x2, -x3, +x3), 6 the sum, 7..9 the widths in cm, 10 the
-// divergence of the fluid velocity in units of c per cm (centred on the neighbours),
+// divergence of the fluid velocity in units of c per cm (differenced over the
+// neighboring centers, one-sided at the lattice's boundary faces),
 // which a dwell's adiabatic energy change needs; zero when the medium is at rest.
 
 void MonteCarloBlock::BuildDDMCRates() {
@@ -461,14 +462,11 @@ void MonteCarloBlock::BuildDDMCRates() {
   Real edge_sum = 0.;
 
   for (int k=0; k<nc3; ++k) {
-    const int ox3 = (k < ks) ? -1 : (k > ke) ? 1 : 0;
     for (int j=0; j<nc2; ++j) {
-      const int ox2 = (j < js) ? -1 : (j > je) ? 1 : 0;
       for (int i=0; i<nc1; ++i) {
-        const int ox1 = (i < is) ? -1 : (i > ie) ? 1 : 0;
         if (general) {
-          // the cell's proper geometry and the fluid's frame at its centre, over the
-          // ghosts, which a neighbour's rate, a drift or an advective crossing reads;
+          // the cell's proper geometry and the fluid's frame at its center, over the
+          // ghosts, which a neighbor's rate, a drift or an advective crossing reads;
           // in general relativity the coordinate four-velocity for the walk's drift,
           // time and expansion, and sqrt(-g) for the expansion
           Real W[3], WF[3], G[6], u[4], gt, bt[3];
@@ -502,21 +500,7 @@ void MonteCarloBlock::BuildDDMCRates() {
             }
           }
         }
-        bool real = true;
-        if (ox1 != 0 || ox2 != 0 || ox3 != 0) {
-          // a ghost cell: real only across a same-level block face
-          const BoundaryFace f1 = (ox1 < 0) ? BoundaryFace::inner_x1
-                                            : BoundaryFace::outer_x1;
-          const BoundaryFace f2 = (ox2 < 0) ? BoundaryFace::inner_x2
-                                            : BoundaryFace::outer_x2;
-          const BoundaryFace f3 = (ox3 < 0) ? BoundaryFace::inner_x3
-                                            : BoundaryFace::outer_x3;
-          if (ox1 != 0 && pbv->block_bcs[f1] != BoundaryFlag::block) real = false;
-          if (ox2 != 0 && pbv->block_bcs[f2] != BoundaryFlag::block) real = false;
-          if (ox3 != 0 && pbv->block_bcs[f3] != BoundaryFlag::block) real = false;
-          if (real && pbv->nblevel[ox3+1][ox2+1][ox1+1] != level) real = false;
-        }
-        bool diffusion = real;
+        bool diffusion = DDMCRealCell(k, j, i);
         if (diffusion && use_mask && accel_mask(k,j,i) == 0) diffusion = false;
         if (diffusion && DDMCMarginCell(k, j, i)) diffusion = false;
         if (diffusion) {
@@ -616,21 +600,20 @@ void MonteCarloBlock::BuildDDMCRates() {
         }
         ddmc_rate(DDMC_RATE_TOT, k, j, i) = total;
         if (GENERAL_RELATIVITY && boosts) {
-          // the expansion of the fluid, (sqrt(-g) u^a),a / sqrt(-g), centred on the
-          // neighbours, per cm of comoving path
+          // the expansion of the fluid, (sqrt(-g) u^a),a / sqrt(-g), differenced over
+          // the neighboring centers, per cm of comoving path
           Real div = 0.;
-          const Real wc[3] = {pcoord->x1f(i+1) - pcoord->x1f(i),
-                              pcoord->x2f(j+1) - pcoord->x2f(j),
-                              pcoord->x3f(k+1) - pcoord->x3f(k)};
           for (int axis=0; axis<3; ++axis) {
             if ((axis == 1 && !active2) || (axis == 2 && !active3)) continue;
-            const int di = (axis == 0) ? 1 : 0, dj = (axis == 1) ? 1 : 0;
-            const int dk = (axis == 2) ? 1 : 0;
-            const Real fp = ddmc_rate(DDMC_RATE_SQRTG, k+dk, j+dj, i+di)
-                            *ddmc_rate(DDMC_RATE_U + 1 + axis, k+dk, j+dj, i+di);
-            const Real fm = ddmc_rate(DDMC_RATE_SQRTG, k-dk, j-dj, i-di)
-                            *ddmc_rate(DDMC_RATE_U + 1 + axis, k-dk, j-dj, i-di);
-            div += (fp - fm)/(2.*wc[axis]);
+            int lo3, lo2, lo1, hi3, hi2, hi1;
+            Real dx;
+            if (!DDMCDifferenceCells(k, j, i, axis, lo3, lo2, lo1, hi3, hi2, hi1, dx))
+              continue;
+            const Real fp = ddmc_rate(DDMC_RATE_SQRTG, hi3, hi2, hi1)
+                            *ddmc_rate(DDMC_RATE_U + 1 + axis, hi3, hi2, hi1);
+            const Real fm = ddmc_rate(DDMC_RATE_SQRTG, lo3, lo2, lo1)
+                            *ddmc_rate(DDMC_RATE_U + 1 + axis, lo3, lo2, lo1);
+            div += (fp - fm)/dx;
           }
           ddmc_rate(DDMC_RATE_DIV, k, j, i) = div/(ddmc_rate(DDMC_RATE_SQRTG, k, j, i)
                                                    *l_cgs);
@@ -638,11 +621,13 @@ void MonteCarloBlock::BuildDDMCRates() {
           Real div = 0.;
           for (int axis=0; axis<3; ++axis) {
             if ((axis == 1 && !active2) || (axis == 2 && !active3)) continue;
-            const int di = (axis == 0) ? 1 : 0, dj = (axis == 1) ? 1 : 0;
-            const int dk = (axis == 2) ? 1 : 0;
-            const Real bp = vel(k+dk,j+dj,i+di,axis+1)/vel(k+dk,j+dj,i+di,0);
-            const Real bm = vel(k-dk,j-dj,i-di,axis+1)/vel(k-dk,j-dj,i-di,0);
-            div += (bp - bm)/(2.*W[axis]*l_cgs);
+            int lo3, lo2, lo1, hi3, hi2, hi1;
+            Real dx;
+            if (!DDMCDifferenceCells(k, j, i, axis, lo3, lo2, lo1, hi3, hi2, hi1, dx))
+              continue;
+            const Real bp = vel(hi3,hi2,hi1,axis+1)/vel(hi3,hi2,hi1,0);
+            const Real bm = vel(lo3,lo2,lo1,axis+1)/vel(lo3,lo2,lo1,0);
+            div += (bp - bm)/(dx*l_cgs);
           }
           if (topology == MCTOPO_SPHERICAL) {
             // the geometric terms of the divergence,
@@ -667,21 +652,75 @@ void MonteCarloBlock::BuildDDMCRates() {
 }
 
 //----------------------------------------------------------------------------------------
+//! \fn bool MonteCarloBlock::DDMCRealCell(int i3, int i2, int i1) const
+//! \brief whether cell (i3,i2,i1) of the table holds fluid: an active cell, or a ghost
+//!        across a same-level block face.  A ghost beyond any other face holds the
+//!        boundary condition's extrapolation of the primitives and nothing the lattice
+//!        reads as fluid; such a face is a boundary face of the lattice
+
+bool MonteCarloBlock::DDMCRealCell(int i3, int i2, int i1) const {
+  if (i1 < 0 || i1 >= ddmc_cell.GetDim1() || i2 < 0 || i2 >= ddmc_cell.GetDim2()
+      || i3 < 0 || i3 >= ddmc_cell.GetDim3()) return false;
+  const int ox1 = (i1 < is) ? -1 : (i1 > ie) ? 1 : 0;
+  const int ox2 = (i2 < js) ? -1 : (i2 > je) ? 1 : 0;
+  const int ox3 = (i3 < ks) ? -1 : (i3 > ke) ? 1 : 0;
+  if (ox1 == 0 && ox2 == 0 && ox3 == 0) return true;
+  const BoundaryValues *pbv = pmy_block->pbval;
+  const BoundaryFace f1 = (ox1 < 0) ? BoundaryFace::inner_x1 : BoundaryFace::outer_x1;
+  const BoundaryFace f2 = (ox2 < 0) ? BoundaryFace::inner_x2 : BoundaryFace::outer_x2;
+  const BoundaryFace f3 = (ox3 < 0) ? BoundaryFace::inner_x3 : BoundaryFace::outer_x3;
+  if (ox1 != 0 && pbv->block_bcs[f1] != BoundaryFlag::block) return false;
+  if (ox2 != 0 && pbv->block_bcs[f2] != BoundaryFlag::block) return false;
+  if (ox3 != 0 && pbv->block_bcs[f3] != BoundaryFlag::block) return false;
+  return pbv->nblevel[ox3+1][ox2+1][ox1+1] == pmy_block->loc.level;
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn bool MonteCarloBlock::DDMCDifferenceCells(int i3, int i2, int i1, int axis,
+//!          int &lo3, int &lo2, int &lo1, int &hi3, int &hi2, int &hi1, Real &dx) const
+//! \brief the two cells a difference of a fluid quantity along axis is taken over at
+//!        cell (i3,i2,i1), and the distance between their centers: the two neighbors
+//!        where both hold fluid (DDMCRealCell), else the cell and the one neighbor that
+//!        does, so that no boundary condition's ghost enters.  False when neither does
+
+bool MonteCarloBlock::DDMCDifferenceCells(int i3, int i2, int i1, int axis,
+                                          int &lo3, int &lo2, int &lo1,
+                                          int &hi3, int &hi2, int &hi1, Real &dx) const {
+  const int d3 = (axis == 2) ? 1 : 0, d2 = (axis == 1) ? 1 : 0, d1 = (axis == 0) ? 1 : 0;
+  const bool lo_real = DDMCRealCell(i3 - d3, i2 - d2, i1 - d1);
+  const bool hi_real = DDMCRealCell(i3 + d3, i2 + d2, i1 + d1);
+  if (!lo_real && !hi_real) return false;
+  lo3 = lo_real ? i3 - d3 : i3;
+  lo2 = lo_real ? i2 - d2 : i2;
+  lo1 = lo_real ? i1 - d1 : i1;
+  hi3 = hi_real ? i3 + d3 : i3;
+  hi2 = hi_real ? i2 + d2 : i2;
+  hi1 = hi_real ? i1 + d1 : i1;
+  auto center = [this, axis](int c3, int c2, int c1) {
+    return (axis == 0) ? 0.5*(pcoord->x1f(c1) + pcoord->x1f(c1+1))
+         : (axis == 1) ? 0.5*(pcoord->x2f(c2) + pcoord->x2f(c2+1))
+                       : 0.5*(pcoord->x3f(c3) + pcoord->x3f(c3+1));
+  };
+  dx = center(hi3, hi2, hi1) - center(lo3, lo2, lo1);
+  return true;
+}
+
+//----------------------------------------------------------------------------------------
 //! \fn void MonteCarloBlock::DDMCBuildAcceleration()
 //! \brief the covariant spatial components of the four-acceleration of the walk's frame
-//!        at the centre of every cell of the table, a_i = u^j d_j u_i
+//!        at the center of every cell of the table, a_i = u^j d_j u_i
 //!        - (1/2) u^m u^n d_i g_mn, into the table's acceleration slots.  The
 //!        Christoffel contraction Gamma^l_ji u^j u_l collapses to the second term by the
-//!        symmetry of u^j u^l; the metric's derivative is a centred difference over a
-//!        small step at the centre and the velocity's a centred difference over the
-//!        neighbouring centres (one-sided at the table's edge).  The flow is taken as
+//!        symmetry of u^j u^l; the metric's derivative is a centered difference over a
+//!        small step at the center and the velocity's a difference over the neighboring
+//!        centers (DDMCDifferenceCells, one-sided at the lattice's boundary faces).  The
+//!        flow is taken as
 //!        stationary, u^t d_t u_i = 0, which a snapshot cannot check; for a static fluid
 //!        a_i is d_i ln(lapse) and for a fluid on geodesics zero
 
 void MonteCarloBlock::DDMCBuildAcceleration() {
   const int nc1 = ddmc_rate.GetDim1(), nc2 = ddmc_rate.GetDim2();
   const int nc3 = ddmc_rate.GetDim3();
-  const int ncell[3] = {nc1, nc2, nc3};
   const bool active[3] = {true, nx2 > 1, nx3 > 1};
   for (int k=0; k<nc3; ++k) {
     for (int j=0; j<nc2; ++j) {
@@ -714,27 +753,15 @@ void MonteCarloBlock::DDMCBuildAcceleration() {
             for (int n=0; n<4; ++n) term += ucon[m]*ucon[n]*(gp[m][n] - gm[m][n]);
           acc[axis] = -0.25*term/h;
         }
-        // the convective term, u^j d_j u_i over the neighbouring centres
-        const int idx[3] = {i, j, k};
+        // the convective term, u^j d_j u_i over the neighboring centers
         for (int jaxis=0; jaxis<3; ++jaxis) {
           if (!active[jaxis]) continue;
-          const int lo = std::max(idx[jaxis] - 1, 0);
-          const int hi = std::min(idx[jaxis] + 1, ncell[jaxis] - 1);
-          if (hi == lo) continue;
-          int il = i, jl = j, kl = k, iu = i, ju = j, ku = k;
-          if (jaxis == 0) { il = lo; iu = hi; }
-          if (jaxis == 1) { jl = lo; ju = hi; }
-          if (jaxis == 2) { kl = lo; ku = hi; }
-          const Real xlo = (jaxis == 0) ? 0.5*(pcoord->x1f(il) + pcoord->x1f(il+1))
-                           : (jaxis == 1) ? 0.5*(pcoord->x2f(jl) + pcoord->x2f(jl+1))
-                                        : 0.5*(pcoord->x3f(kl) + pcoord->x3f(kl+1));
-          const Real xhi = (jaxis == 0) ? 0.5*(pcoord->x1f(iu) + pcoord->x1f(iu+1))
-                           : (jaxis == 1) ? 0.5*(pcoord->x2f(ju) + pcoord->x2f(ju+1))
-                                        : 0.5*(pcoord->x3f(ku) + pcoord->x3f(ku+1));
+          int kl, jl, il, ku, ju, iu;
+          Real dx;
+          if (!DDMCDifferenceCells(k, j, i, jaxis, kl, jl, il, ku, ju, iu, dx)) continue;
           for (int a=0; a<3; ++a)
             acc[a] += ucon[jaxis+1]*(ddmc_rate(DDMC_RATE_UCOV + 1 + a, ku, ju, iu)
-                                   - ddmc_rate(DDMC_RATE_UCOV + 1 + a, kl, jl, il))
-                      /(xhi - xlo);
+                                   - ddmc_rate(DDMC_RATE_UCOV + 1 + a, kl, jl, il))/dx;
         }
         for (int a=0; a<3; ++a) ddmc_rate(DDMC_RATE_A + a, k, j, i) = acc[a];
       }
@@ -870,12 +897,12 @@ void PhotonPusher::DDMCFaceNormal(Photon *pphot, int ip, int axis, Real n[3]) {
 }
 
 //----------------------------------------------------------------------------------------
-//! \fn void PhotonPusher::DDMCPlaceAtCentre(Photon *pphot, int ip, int i3, int i2,
+//! \fn void PhotonPusher::DDMCPlaceAtCenter(Photon *pphot, int ip, int i3, int i2,
 //!                                         int i1)
-//! \brief the walker's position: the centre of cell (i3,i2,i1) in coordinates; the
+//! \brief the walker's position: the center of cell (i3,i2,i1) in coordinates; the
 //!        indices are left to the caller
 
-void PhotonPusher::DDMCPlaceAtCentre(Photon *pphot, int ip, int i3, int i2, int i1) {
+void PhotonPusher::DDMCPlaceAtCenter(Photon *pphot, int ip, int i3, int i2, int i1) {
   pphot->x1p[ip] = 0.5*(pcoord->x1f(i1) + pcoord->x1f(i1+1));
   pphot->x2p[ip] = 0.5*(pcoord->x2f(i2) + pcoord->x2f(i2+1));
   pphot->x3p[ip] = 0.5*(pcoord->x3f(i3) + pcoord->x3f(i3+1));
@@ -912,12 +939,12 @@ void PhotonPusher::DDMCSetWalker(Photon *pphot, int ip, bool comoving) {
 //----------------------------------------------------------------------------------------
 //! \fn void PhotonPusher::DDMCConvert(Photon *pphot, int ip)
 //! \brief a transport photon starting a flight in a diffusion cell (emitted or just
-//!        scattered there) becomes a walker at the cell's centre.
+//!        scattered there) becomes a walker at the cell's center.
 
 void PhotonPusher::DDMCConvert(Photon *pphot, int ip) {
   MonteCarloBlock *pmcb = pmy_mcb;
   const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
-  // the move to the centre as a fraction of the cell along each axis, in the sign
+  // the move to the center as a fraction of the cell along each axis, in the sign
   // convention of a hop (sign * width / 2)
   const Real frac[3] = {
       (0.5*(pcoord->x1f(i1) + pcoord->x1f(i1+1)) - pphot->x1p[ip])
@@ -935,21 +962,21 @@ void PhotonPusher::DDMCConvert(Photon *pphot, int ip) {
   }
   // the projection into the comoving frame is made where the photon is, since its
   // coordinate components belong to that point (near the polar axis k^phi grows as
-  // 1 / sin(theta)), and only then is the walker moved to the centre
+  // 1 / sin(theta)), and only then is the walker moved to the center
   const Real from[3] = {pphot->x1p[ip], pphot->x2p[ip], pphot->x3p[ip]};
-  const Real centre[3] = {0.5*(pcoord->x1f(i1) + pcoord->x1f(i1+1)),
+  const Real center[3] = {0.5*(pcoord->x1f(i1) + pcoord->x1f(i1+1)),
                           0.5*(pcoord->x2f(i2) + pcoord->x2f(i2+1)),
                           0.5*(pcoord->x3f(i3) + pcoord->x3f(i3+1))};
   DDMCSetWalker(pphot, ip);
-  DDMCShiftEnergy(pphot, ip, i3, i2, i1, from, centre);
-  DDMCPlaceAtCentre(pphot, ip, i3, i2, i1);
+  DDMCShiftEnergy(pphot, ip, i3, i2, i1, from, center);
+  DDMCPlaceAtCenter(pphot, ip, i3, i2, i1);
   pmcb->nddmc[DDMC_CONVERT_BIRTH]++;
 }
 
 //----------------------------------------------------------------------------------------
 //! \fn void PhotonPusher::DDMCRelease(Photon *pphot, MCRandom *pran, int ip)
 //! \brief a walker in a cell that is not a diffusion cell (the DDMC lattice was rebuilt
-//!        under it, or a block disagreed with its neighbour's ghost mask), or a Compton
+//!        under it, or a block disagreed with its neighbor's ghost mask), or a Compton
 //!        walker whose energy a dwell took outside the table (energy), goes back to
 //!        transport where it is with an isotropic direction; DDMCWalk counts a release
 //!        by the albedo floor apart
@@ -968,11 +995,11 @@ void PhotonPusher::DDMCLeave(Photon *pphot, MCRandom *pran, int ip) {
   MonteCarloBlock *pmcb = pmy_mcb;
   {
     const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
-    const Real centre[3] = {0.5*(pcoord->x1f(i1) + pcoord->x1f(i1+1)),
+    const Real center[3] = {0.5*(pcoord->x1f(i1) + pcoord->x1f(i1+1)),
                             0.5*(pcoord->x2f(i2) + pcoord->x2f(i2+1)),
                             0.5*(pcoord->x3f(i3) + pcoord->x3f(i3+1))};
     const Real to[3] = {pphot->x1p[ip], pphot->x2p[ip], pphot->x3p[ip]};
-    DDMCShiftEnergy(pphot, ip, i3, i2, i1, centre, to);
+    DDMCShiftEnergy(pphot, ip, i3, i2, i1, center, to);
   }
   const Real mu = 2.*pran->uniform() - 1.;
   const Real smu = std::sqrt(std::max(1. - mu*mu, 0.));
@@ -1029,9 +1056,9 @@ void PhotonPusher::DDMCEmerge(Photon *pphot, MCRandom *pran, int ip, int face,
   pphot->x2p[ip] = x[1];
   pphot->x3p[ip] = x[2];
   {
-    const Real centre[3] = {0.5*(lo[0] + hi[0]), 0.5*(lo[1] + hi[1]),
+    const Real center[3] = {0.5*(lo[0] + hi[0]), 0.5*(lo[1] + hi[1]),
                             0.5*(lo[2] + hi[2])};
-    DDMCShiftEnergy(pphot, ip, i3, i2, i1, centre, x);
+    DDMCShiftEnergy(pphot, ip, i3, i2, i1, center, x);
   }
   // direction: outward about the face's normal, in the local orthonormal basis of the
   // legacy pushers (the normal is the axis) or in the comoving frame at the photon
@@ -1110,9 +1137,9 @@ Real PhotonPusher::DDMCDepositExtinction(Photon *pphot, int ip, int i3, int i2, 
 //! \brief under the general pusher in general relativity, the redshift of the walker's
 //!        comoving energy over a displacement inside cell (i3,i2,i1), from one point to
 //!        another in coordinates: d ln e = -a_i dx^i with the cell's four-acceleration
-//!        (montecarlo.hpp).  A walker's energy is referred to its cell's centre, so a
-//!        conversion carries the photon's energy from where it scattered to the centre,
-//!        and an emergence or a release carries the walker's from the centre to where
+//!        (montecarlo.hpp).  A walker's energy is referred to its cell's center, so a
+//!        conversion carries the photon's energy from where it scattered to the center,
+//!        and an emergence or a release carries the walker's from the center to where
 //!        the photon is set down; a hop takes the two cells' mean acceleration itself
 
 void PhotonPusher::DDMCShiftEnergy(Photon *pphot, int ip, int i3, int i2, int i1,
@@ -1129,10 +1156,10 @@ void PhotonPusher::DDMCShiftEnergy(Photon *pphot, int ip, int i3, int i2, int i1
 //----------------------------------------------------------------------------------------
 //! \fn void PhotonPusher::DDMCHop(Photon *pphot, MCRandom *pran, int ip, int face)
 //! \brief an interior hop through face (0..5): the walker translated by one cell along
-//!        the face's axis, keeping its offset from the centre (at the centre of a cell
+//!        the face's axis, keeping its offset from the center (at the center of a cell
 //!        it entered as a photon, elsewhere where the drift has carried it, so that a
 //!        hop neither advances nor sets back the drift), with its comoving energy
-//!        unchanged; a neighbour in the ghost zone means the walker leaves the block,
+//!        unchanged; a neighbor in the ghost zone means the walker leaves the block,
 //!        carrying the face it enters through
 
 void PhotonPusher::DDMCHop(Photon *pphot, MCRandom *pran, int ip, int face) {
@@ -1149,7 +1176,7 @@ void PhotonPusher::DDMCHop(Photon *pphot, MCRandom *pran, int ip, int face) {
                        DDMCDepositExtinction(pphot, ip, i3, i2, i1));
   if (GENERAL_RELATIVITY && pmy_mc->general_pusher_flag && pmy_mc->ddmc_hop_redshift) {
     // the acceleration term of the comoving-frame energy equation over the hop,
-    // d ln e = -a_i dx^i from centre to centre, a_i the mean of the two cells' values
+    // d ln e = -a_i dx^i from center to center, a_i the mean of the two cells' values
     // (montecarlo.hpp); the ghost's value is in the table too
     const Real xc = (axis == 0) ? 0.5*(pcoord->x1f(i1) + pcoord->x1f(i1+1))
                     : (axis == 1) ? 0.5*(pcoord->x2f(i2) + pcoord->x2f(i2+1))
@@ -1165,7 +1192,7 @@ void PhotonPusher::DDMCHop(Photon *pphot, MCRandom *pran, int ip, int face) {
   }
   const bool ghost = (n1 < pmcb->is || n1 > pmcb->ie || n2 < pmcb->js || n2 > pmcb->je
                       || n3 < pmcb->ks || n3 > pmcb->ke);
-  // the same fraction of the width from the lower face in the neighbour
+  // the same fraction of the width from the lower face in the neighbor
   if (axis == 0) {
     const Real f = (pphot->x1p[ip] - pcoord->x1f(i1))
                    /(pcoord->x1f(i1+1) - pcoord->x1f(i1));
@@ -1206,8 +1233,8 @@ void PhotonPusher::DDMCHop(Photon *pphot, MCRandom *pran, int ip, int face) {
 //----------------------------------------------------------------------------------------
 //! \fn void PhotonPusher::DDMCAdvect(Photon *pphot, MCRandom *pran, int ip, int face)
 //! \brief The advected walker has reached a face of its cell: into a diffusion
-//!        neighbour it crosses with its energy unchanged and nothing deposited.
-//!        It is placed  inside the neighbour (at the neighbour's centre along
+//!        neighbor it crosses with its energy unchanged and nothing deposited.
+//!        It is placed  inside the neighbor (at the neighbor's center along
 //!        the axis when that cell's flow opposes the crossing, so that a converging flow
 //!        does not shuttle it across the face). Through any other face it emerges.
 
@@ -1262,14 +1289,14 @@ void PhotonPusher::DDMCAdvect(Photon *pphot, MCRandom *pran, int ip, int face) {
 }
 
 //----------------------------------------------------------------------------------------
-//! \fn Real PhotonPusher::DDMCNeighbourExtinction(Photon *pphot, int ip, int n3, int n2,
+//! \fn Real PhotonPusher::DDMCNeighborExtinction(Photon *pphot, int ip, int n3, int n2,
 //!                                                int n1)
 //! \brief the total extinction at the photon's energy in cell (n3,n2,n1), scattering
 //!        (Thomson, or the thermally averaged Klein-Nishina value under Compton) plus
 //!        absorption, in cm^-1 comoving; the opacity functions read the photon's cell,
 //!        so the indices are lent to them
 
-Real PhotonPusher::DDMCNeighbourExtinction(Photon *pphot, int ip, int n3, int n2,
+Real PhotonPusher::DDMCNeighborExtinction(Photon *pphot, int ip, int n3, int n2,
                                            int n1, bool photon) {
   MonteCarloBlock *pmcb = pmy_mcb;
   const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
@@ -1322,7 +1349,7 @@ bool PhotonPusher::DDMCComptonCell(int i3, int i2, int i1, Real &theta, Real &kT
 //!        for many scatterings and single scatterings, and the uneven steps across it
 //!        deplete the walkers' side; the bound has to sit far out in the Wien tail,
 //!        which the table's x range does for the cells theta <= 0.03 admits.  Always
-//!        true under grey scattering
+//!        true under gray scattering
 
 bool PhotonPusher::DDMCComptonOK(Real e, int i3, int i2, int i1) {
   if (pmy_mc->scattering_meth != SCATCOMP) return true;
@@ -1365,7 +1392,7 @@ bool PhotonPusher::DDMCAlbedoOK(Photon *pphot, int ip, int i3, int i2, int i1) {
 //!        holds them for pure Thomson scattering; a walker that is absorbed as well, or
 //!        whose scattering opacity is not the Thomson one (Klein-Nishina under
 //!        Compton), diffuses with the total extinction at its energy, so its rates are
-//!        formed here from that extinction in its cell and in each neighbouring
+//!        formed here from that extinction in its cell and in each neighboring
 //!        diffusion cell (the formulas of BuildDDMCRates)
 
 Real PhotonPusher::DDMCRates(Photon *pphot, int ip, Real rate[6]) {
@@ -1401,7 +1428,7 @@ Real PhotonPusher::DDMCRates(Photon *pphot, int ip, Real rate[6]) {
       if (DDMCIsNode(n3, n2, n1, pphot->ep[ip])) {
         Real Wn[3];
         pmcb->DDMCCellWidths(n3, n2, n1, Wn);
-        const Real chi_n = DDMCNeighbourExtinction(pphot, ip, n3, n2, n1);
+        const Real chi_n = DDMCNeighborExtinction(pphot, ip, n3, n2, n1);
         rate[f] = 2./(3.*wc*(chi_c*wc + chi_n*Wn[axis]*pmcb->l_cgs));
       } else {
         rate[f] = 2./(3.*wc*(chi_c*wc + 2.*kLambda));
@@ -1454,7 +1481,7 @@ void PhotonPusher::DDMCWalk(Photon *pphot, MCRandom *pran, int ip) {
     Real gam = 1.;
     const bool moving = pmcb->DDMCCellVelocity(i3, i2, i1, beta, gam);
     // the walker is carried with its fluid, whose gamma beta along each axis varies
-    // linearly across the cell between the neighbours' values (a lab displacement
+    // linearly across the cell between the neighbors' values (a lab displacement
     // gamma beta c t per comoving path c t): the comoving path at which the drift
     // reaches a face of the cell, and that face
     Real ct_drift = HUGE_NUMBER;
@@ -1462,7 +1489,7 @@ void PhotonPusher::DDMCWalk(Photon *pphot, MCRandom *pran, int ip) {
     Real u[3] = {0., 0., 0.}, grad[3] = {0., 0., 0.}, half[3] = {0., 0., 0.};
     // cm of path per unit of coordinate along each axis, times l_cgs: 1 in Cartesian;
     // in flat spherical polar r along theta and r sin(theta) along phi, at the cell's
-    // centre; in general relativity the drift is the four-velocity's coordinate
+    // center; in general relativity the drift is the four-velocity's coordinate
     // component, per unit of coordinate, so 1 on every axis
     Real scale[3] = {l_cgs, l_cgs, l_cgs};
     bool pole[2] = {false, false};
@@ -1516,7 +1543,7 @@ void PhotonPusher::DDMCWalk(Photon *pphot, MCRandom *pran, int ip) {
     // Green's function at y = theta times the scatterings the dwell stands for (the
     // walker's scattering opacity, Klein-Nishina averaged, times c t), in chunks of the
     // table's y range (the process is Markov in y at fixed theta), the free-free
-    // survival from the same table and any other absorption as exp(-kappa c t); grey:
+    // survival from the same table and any other absorption as exp(-kappa c t); gray:
     // the energy unchanged and the survival exp(-kappa c t)
     const Real w0 = pphot->wp[ip], e0 = pphot->ep[ip];
     Real surv = 1.;
@@ -1682,7 +1709,7 @@ bool PhotonPusher::DDMCBeforeFlight(Photon *pphot, MCRandom *pran, int ip, bool 
   // A photon that has just scattered in a diffusion cell is converted; one just emitted
   // there flies its first flight first, so that a photon born in the top layer of the
   // DDMC lattice can escape directly from the position it was born at instead of from
-  // the cell's centre
+  // the cell's center
   if (first && pphot->ddmcp[ip] == 0 && pphot->taup[ip] < 0. && pphot->nscp[ip] > 0
       && DDMCIsNode(pphot->i3p[ip], pphot->i2p[ip], pphot->i1p[ip],
                     DDMCComovingEnergy(pphot, ip))) {
@@ -1776,7 +1803,7 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
   const Real mu = (knorm > 0.) ? std::abs(kn)/knorm : 1.;
   // the cell beyond, with its absorption at the photon's (comoving) energy and, on the
   // frequency lattice, the extinction at its own frequency
-  const Real chi_n = DDMCNeighbourExtinction(pphot, ip, n3, n2, n1, true);
+  const Real chi_n = DDMCNeighborExtinction(pphot, ip, n3, n2, n1, true);
   Real Wn[3];
   pmcb->DDMCCellWidths(n3, n2, n1, Wn);
   // the W-weighted incident intensity of the boundary condition is a mean over the
@@ -1793,14 +1820,14 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
                         || n3 < pmcb->ks || n3 > pmcb->ke);
     {
       // the comoving energy is the photon's at the face; the walker's is referred to
-      // the neighbour's centre
+      // the neighbor's center
       const Real from[3] = {pphot->x1p[ip], pphot->x2p[ip], pphot->x3p[ip]};
-      const Real centre[3] = {0.5*(pcoord->x1f(n1) + pcoord->x1f(n1+1)),
+      const Real center[3] = {0.5*(pcoord->x1f(n1) + pcoord->x1f(n1+1)),
                               0.5*(pcoord->x2f(n2) + pcoord->x2f(n2+1)),
                               0.5*(pcoord->x3f(n3) + pcoord->x3f(n3+1))};
-      DDMCShiftEnergy(pphot, ip, n3, n2, n1, from, centre);
+      DDMCShiftEnergy(pphot, ip, n3, n2, n1, from, center);
     }
-    DDMCPlaceAtCentre(pphot, ip, n3, n2, n1);
+    DDMCPlaceAtCenter(pphot, ip, n3, n2, n1);
     if (IsPolarized(pmy_mc->polarized)) {
       pphot->sqp[ip] = 0.;
       pphot->sup[ip] = 0.;
@@ -1816,7 +1843,7 @@ bool PhotonPusher::DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
                            DDMCDepositExtinction(pphot, ip, n3, n2, n1));
       return true;
     }
-    // into the neighbour block as a walker owed its entering deposit there, with its
+    // into the neighbor block as a walker owed its entering deposit there, with its
     // energy in that cell's frame already, as every walker that crosses a block face
     // carries the comoving energy
     pphot->i1p[ip] = n1;

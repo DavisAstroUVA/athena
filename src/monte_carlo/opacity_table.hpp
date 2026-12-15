@@ -18,7 +18,7 @@
 // File layout (text, whitespace separated; what tops_regrid.py writes):
 //   nfre, ntem, nrho
 //   group lower bounds [keV] (nfre), temperatures [keV] (ntem), densities [g/cm^3] (nrho)
-//   grey Rosseland (ntem rows of nrho), grey Planck (same)
+//   gray Rosseland (ntem rows of nrho), gray Planck (same)
 //   Rosseland group means, nfre blocks of (ntem rows of nrho), including scattering
 //   Planck group means, nfre blocks, absorption only; all in cm^2/g
 //   optionally the Rosseland absorption, nfre blocks: the Rosseland group means without
@@ -137,7 +137,7 @@ class OpacityTable {
   TableClosure tb_closure;
   //! probability of redrawing the band rank at a cell crossing (two_band_decorrelate):
   //! 0 keeps a band the same frequencies in every cell (correlated k), 1 makes every
-  //! cell's lines unrelated to its neighbours', which returns the Planck-only transport
+  //! cell's lines unrelated to its neighbors', which returns the Planck-only transport
   Real tb_decorrelate;
 
   // options

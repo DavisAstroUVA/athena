@@ -2,7 +2,7 @@
 """
 A multigroup opacity table of free-free absorption and Thomson scattering, in the layout
 tops_regrid.py writes (nfre, ntem, nrho; group lower bounds [keV]; T [keV]; rho [g/cm^3];
-grey Rosseland; grey Planck; Rosseland group means including scattering; Planck group
+gray Rosseland; gray Planck; Rosseland group means including scattering; Planck group
 means, absorption only; cm^2/g), with the free electrons per atom beside it
 (<out>_nfree.txt).  The gas is the Monte Carlo module's fully ionized hydrogen and helium
 with heabund helium nuclei per hydrogen nucleus, and the free-free opacity is the
@@ -13,7 +13,7 @@ module's own,
 so a run on this table can be held against emission = freefree, absorption = freefree.
 Each Planck group mean is the B_nu-weighted mean over the group and each Rosseland mean
 the dB/dT-weighted harmonic mean of chi_ff + chi_es, both integrated numerically on a
-fine grid in ln nu; the grey means integrate over all frequencies.
+fine grid in ln nu; the gray means integrate over all frequencies.
 
   python make_ff_table.py OUT.txt [--ngroups 32 --emin 1e-3 --emax 7.4989
                                    --nt 120 --tmin 5.8e3 --tmax 1e9
@@ -100,8 +100,8 @@ def rosseland_group(elo, ehi, temp, rho, heabund, n=401):
     return float(den/(d/ktot).sum())
 
 
-def grey_means(temp, rho, heabund, n=2001):
-    """grey Planck (absorption) and Rosseland (with scattering) means over all nu"""
+def gray_means(temp, rho, heabund, n=2001):
+    """gray Planck (absorption) and Rosseland (with scattering) means over all nu"""
     kt = KB*temp
     nu, w = _lognu(1.e-8*kt, 60.*kt, n)
     b = planck_nu(nu, temp)*nu*w
@@ -127,7 +127,7 @@ def write_tables(out, edges, tgrid, rgrid, heabund=0.09, digits=8):
     gr = np.zeros((nt, nr))
     for j, temp in enumerate(tgrid):
         for i, rho in enumerate(rgrid):
-            gp[j, i], gr[j, i] = grey_means(temp, rho, heabund)
+            gp[j, i], gr[j, i] = gray_means(temp, rho, heabund)
             for g in range(ng):
                 plan[g, j, i] = planck_group(edges[g], edges[g+1], temp, rho, heabund)
                 ross[g, j, i] = rosseland_group(edges[g], edges[g+1], temp, rho, heabund)

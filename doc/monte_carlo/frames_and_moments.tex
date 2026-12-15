@@ -86,19 +86,19 @@ Frame & Orthonormal & Definition \\
 The coordinate basis is retained because the components of $T^{\mu\nu}$ in it are what
 couple to the GRMHD conservative variables and the radiation four-force. Those components
 are dimensionally inhomogeneous by construction, since $k^\theta$ and $k^\phi$ carry
-inverse length, and no attempt is made to normalise them.
+inverse length, and no attempt is made to normalize them.
 
 \section{Frame construction}
 \label{sec:construct}
 
 \subsection{General relativity}
 
-Both orthonormal frames are built by Gram--Schmidt orthonormalisation against a timelike
+Both orthonormal frames are built by Gram--Schmidt orthonormalization against a timelike
 four-velocity. Given $u^\mu$, the timelike leg is
 \begin{equation}
   e_{(0)}^{\ \ \mu} = \frac{u^\mu}{\sqrt{\left| g_{\alpha\beta} u^\alpha u^\beta \right|}} ,
 \end{equation}
-and the three spacelike legs are obtained by orthonormalising the coordinate directions
+and the three spacelike legs are obtained by orthonormalizing the coordinate directions
 $\delta^\mu_{\ 1}, \delta^\mu_{\ 2}, \delta^\mu_{\ 3}$ against $e_{(0)}$ and against each
 other. The covariant legs $e^{(a)}_{\ \ \mu}$ then project a coordinate four-vector onto
 orthonormal components,
@@ -115,7 +115,7 @@ which stays well defined inside the ergosphere. The comoving frame uses the four
 stored in \texttt{vel}: the fluid when boosts are enabled, and the normal observer
 otherwise, in which case the two frames coincide by construction.
 
-Both are evaluated once per zone, at the zone centre, in
+Both are evaluated once per zone, at the zone center, in
 \texttt{ComputeTransformations()}, and stored as the arrays \texttt{boost\_lab} and
 \texttt{boost\_cmv}. A single matrix multiply then carries a coordinate four-vector to
 orthonormal components.
@@ -156,24 +156,24 @@ In the orthonormal frames the projection is Eq.~\eqref{eq:project}, followed by
 \begin{equation}
   E = p^{(0)} , \qquad
   n^i = \frac{p^{(i)}}{\sqrt{\delta_{jk}\, p^{(j)} p^{(k)}}} .
-  \label{eq:normalise}
+  \label{eq:normalize}
 \end{equation}
 
-The normalisation in Eq.~\eqref{eq:normalise} deserves comment, because the more obvious
+The normalization in Eq.~\eqref{eq:normalize} deserves comment, because the more obvious
 choice $n^i = p^{(i)}/p^{(0)}$ is wrong here. If the projection were exactly null then the
 two agree, since $\eta_{ab} p^{(a)} p^{(b)} = 0$ implies
 $\delta_{jk} p^{(j)} p^{(k)} = (p^{(0)})^2$. The photon four-vector does satisfy
 Eq.~\eqref{eq:null} at its own position, but the tetrad is orthonormal with respect to the
-metric at the \emph{zone centre}, so the projected vector is null only to the accuracy with
+metric at the \emph{zone center}, so the projected vector is null only to the accuracy with
 which the metric is constant across a zone. Measured on the isothermal shell problem, the
 null violation at the photon is $1.2\times 10^{-16}$ while the same contraction against the
-zone-centre metric is $1.1\times 10^{-1}$, falling roughly first order under angular
+zone-center metric is $1.1\times 10^{-1}$, falling roughly first order under angular
 refinement. Dividing by $p^{(0)}$ would therefore leave $n^i$ off unit length by that
 amount, and the resulting moment tensor would not be traceless. Dividing by the spatial
 magnitude confines the error to the direction, where it belongs, and preserves
 Eq.~\eqref{eq:traceless} below exactly.
 
-In the coordinate frame no normalisation is possible or wanted, and the stored direction
+In the coordinate frame no normalization is possible or wanted, and the stored direction
 is simply $k^i/k^0$.
 
 \subsection{Path length}
@@ -263,7 +263,7 @@ in Kerr--Schild, and vanishes identically when the velocity is aligned with a co
 axis. Using a pure boost would leave $E_{\rm r}$ correct, since it is a scalar under that
 rotation, while silently rotating the axes of $F_{\rm r}^i$ and $P_{\rm r}^{ij}$.
 
-\section{Normalisation}
+\section{Normalization}
 
 Photon weights are set from a number emissivity, which is naturally a comoving-frame
 quantity, multiplied by the cell volume and the integration time,
@@ -287,25 +287,25 @@ answer; the physical rate comes entirely from the emissivity being in cgs.
 \section{Approximations and their signatures}
 
 \begin{enumerate}
-\item \textbf{Zone-centred frames.} The tetrads and the boost are evaluated once per zone
-at the zone centre. For the boost this is exact given the existing assumption that the
+\item \textbf{Zone-centered frames.} The tetrads and the boost are evaluated once per zone
+at the zone center. For the boost this is exact given the existing assumption that the
 fluid velocity is uniform within a cell. For the tetrad it is a further approximation with
 no counterpart in that assumption: the orthonormal basis rotates across a cell in any
 curvilinear coordinate system, with or without gravity, by an angle of order the cell's
 angular size. In Cartesian coordinates it is exact.
 
 \item \textbf{Non-null projection.} A direct consequence of the above, quantified in
-Sec.~\ref{sec:project} and handled by the normalisation of Eq.~\eqref{eq:normalise}.
+Sec.~\ref{sec:project} and handled by the normalization of Eq.~\eqref{eq:normalize}.
 
 \item \textbf{Accumulated versus derived comoving moments.} Both apply the rescaling of
 Eq.~\eqref{eq:dl}. They agree exactly in flat spacetime and are checked there. In curved spacetime they differ, because the accumulated
-path renormalises each photon direction in the comoving frame while a tensor transform
-cannot reproduce a per-photon renormalisation. On the isothermal shell problem the
+path renormalizes each photon direction in the comoving frame while a tensor transform
+cannot reproduce a per-photon renormalization. On the isothermal shell problem the
 difference is $12$--$32\%$ in $E_{\rm r}$ and the pressure diagonal, and larger in the
-flux, which is a near-cancelling residual. The derived form is preferred: it is an exact
+flux, which is a near-canceling residual. The derived form is preferred: it is an exact
 transform of the lab moments and inherits their tracelessness, so it satisfies both
 Eq.~\eqref{eq:traceless} and the tensor relation, whereas the accumulated form satisfies
-only the first. The difference between them is a direct measure of the zone-centring error
+only the first. The difference between them is a direct measure of the zone-centering error
 and is otherwise difficult to observe.
 
 \item \textbf{Polarization.} Not yet transformed between frames in the general

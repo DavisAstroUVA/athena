@@ -30,15 +30,15 @@ cell is many mean free paths thick, paying a dead zone at every face.  Discrete
 diffusion Monte Carlo (DDMC; Densmore et al.\ 2007) replaces the photon in a thick cell
 by a \emph{walker}: it has a cell, an energy, a weight and a time, and no
 position or direction.  It waits in the cell for an exponential time whose rate is the
-sum of the leakage rates through the six faces, then hops to the neighbour the chosen
-face leads to; if that neighbour is thin, it emerges there as an ordinary transport
+sum of the leakage rates through the six faces, then hops to the neighbor the chosen
+face leads to; if that neighbor is thin, it emerges there as an ordinary transport
 photon on the face.  A transport photon entering a thick cell is converted the other
 way with the probability of the asymptotic diffusion limit.  The lattice reproduces the
 diffusion equation on the grid to first order in the cell size, cell by cell, with each
 cell's own properties, and costs one draw per cell traversed rather than one per
 scattering.
 
-For Compton scattering the Thomson extinction is grey, so the leakage rates do not
+For Compton scattering the Thomson extinction is gray, so the leakage rates do not
 depend on the walker's energy and the energy decouples from the walk: after a dwell
 of comoving path $ct$ the energy is drawn from the Green's function of the Kompaneets
 equation at $y=\theta\,n_e\sigma_T\,ct$, exactly as the random-walk step does, with the
@@ -64,7 +64,7 @@ The extinction $\chi$ is the comoving Thomson extinction in cm$^{-1}$, $\chi=n_e
 walk uses it; the free-free absorption enters only through the Green's function's sink
 (Section~\ref{sec:energy}).  Lengths in the rate table are physical: cell widths in
 code length times \key{l\_cgs}; under the general pusher the widths are the proper
-lengths of the cell's coordinate edges in the cell-centre tetrad of the normal observer,
+lengths of the cell's coordinate edges in the cell-center tetrad of the normal observer,
 which \texttt{GeneralPusher::MRWFrame} builds (\texttt{fr.W}), and in the
 spherical-polar pusher the box $\dd r\times r\,\dd\theta\times r\sin\theta\,\dd\phi$
 that \texttt{CellGeometry} makes of the cell.  The diffusion coefficient is
@@ -85,7 +85,7 @@ and Smith et al.\ (2018, their equation 10), is
   = \sum_{f} k_f^{(n\to c)}\,\frac{V_n}{V_c}\,E_n - \sum_f k_f^{(c\to n)}\,E_c
   - \kappa_{a,c}E_c ,
 \end{equation}
-where the sums run over the faces $f$ of the cell, $n$ is the neighbour across $f$, and
+where the sums run over the faces $f$ of the cell, $n$ is the neighbor across $f$, and
 the leakage rate per unit path from $c$ into $n$ across a face normal to axis $i$ is
 \begin{equation}
   k_f^{(c\to n)} = \frac{2D_c/\Delta_{c,i}}{\Delta_{c,i} + \Delta_{n,i}\,D_c/D_n}
@@ -141,17 +141,17 @@ D1 asks for it.
 
 The rate table is built once per transport cycle in \texttt{SetupBlockFromFluid},
 after the number densities, as \texttt{ddmc\_rate(7,k,j,i)}: six face rates and
-their sum, over the active cells, with the neighbour's $\chi_n$ and $\Delta_n$ read from
+their sum, over the active cells, with the neighbor's $\chi_n$ and $\Delta_n$ read from
 the ghost zones.  Ghost zones are valid for this: \texttt{Mesh::Initialize}
 (\texttt{mesh.cpp}, the block from the conserved-variable exchange through
 \texttt{ProlongateBoundaries} to \texttt{ConservedToPrimitive} over the extended
 bounds and \texttt{ApplyPhysicalBoundaries}) fills the primitives in the ghost zones
-from the neighbours, across levels, before \texttt{MonteCarlo::Initialize} runs
+from the neighbors, across levels, before \texttt{MonteCarlo::Initialize} runs
 (\texttt{main.cpp}), and the former skip of the inversion for GR Monte Carlo builds is
 gone; \texttt{FillBounds} then spans the ghosts when \texttt{rho}, \texttt{tgas} and
 \texttt{species} are filled.  A problem generator's \texttt{ExcludeCells} must zero
 the species over the same bounds, which D1 asserts on a two-block run by comparing a
-ghost $\chi$ with the neighbour's active value.  Under the general pusher the widths
+ghost $\chi$ with the neighbor's active value.  Under the general pusher the widths
 need a tetrad per cell, including the ghost layer; the per-cell transformations of
 \texttt{ComputeTransformations} are where that goes.  The table is rebuilt on restart
 and redistribution like the opacity tables, so nothing is carried.
@@ -160,7 +160,7 @@ and redistribution like the opacity tables, so nothing is carried.
 \label{sec:walker}
 
 A walker is a \texttt{Photon} whose integer column \texttt{ddmcp} is 1.
-Its position is the centre of its cell, which keeps every consumer of a position
+Its position is the center of its cell, which keeps every consumer of a position
 working unchanged: \texttt{UpdateZone}, the boundary functions, the block exchange, the
 outputs, the load balancer's payload and the restart record.  Its direction columns
 are unused and its coherency tensor and Stokes parameters are zero.  Its energy
@@ -187,8 +187,8 @@ The walk, in the pusher's per-photon loop while \texttt{ddmcp} is set:
   \begin{itemize}
   \item interior face: translate the walker by one cell (its comoving energy
     unchanged, Section~\ref{sec:moving}), deposit the face
-    counters (Section~\ref{sec:moments}); if the neighbour is a ghost cell, the walker
-    is now outside the block and \texttt{UpdateZone} buffers it to the neighbour
+    counters (Section~\ref{sec:moments}); if the neighbor is a ghost cell, the walker
+    is now outside the block and \texttt{UpdateZone} buffers it to the neighbor
     block, where it lands in the face cell with its flag and continues;
   \item boundary face: emergence (Section~\ref{sec:interface}), which clears the flag;
     the loop then continues as a transport photon with a fresh optical depth, and a
@@ -198,7 +198,7 @@ The walk, in the pusher's per-photon loop while \texttt{ddmcp} is set:
 The general pusher invalidates its cached metric and connection after a hop, as the
 random-walk branch does.  \texttt{UserWorkInMove} is called after each hop, so a
 generator's hook (the horizon test of \texttt{mc\_readhdf\_gr}) sees the walker at
-its new centre.  \texttt{TransferPhotonsOnBlock} skips absorption and scattering for a
+its new center.  \texttt{TransferPhotonsOnBlock} skips absorption and scattering for a
 walker that returns from \texttt{Move} with the flag set.
 
 \section{Faces that are not interior}
@@ -207,11 +207,11 @@ walker that returns from \texttt{Move} with the flag set.
 \textbf{Mesh boundaries.}  A face on the mesh boundary is a boundary face whatever the
 boundary condition: the walker emerges through it and the boundary function
 (escape, absorb, periodic, polar) acts on the transport photon as it does today.  A
-periodic neighbour is in fact a real cell whose ghost values are filled, so periodic
+periodic neighbor is in fact a real cell whose ghost values are filled, so periodic
 faces could be interior; they are left as boundary faces in the first build for
 simplicity and the report counts them.
 
-\textbf{Refinement levels.}  A face whose neighbour block is at another level (known
+\textbf{Refinement levels.}  A face whose neighbor block is at another level (known
 from \texttt{pbval->nblevel} for the block's outer layer of cells; interior faces of a
 block never jump levels) is a boundary face in both directions: a walker reaching it
 emerges through it, a transport photon crossing it into a thick cell converts by the
@@ -221,7 +221,7 @@ weight the four fine sub-faces by area, are the follow-up if the count is large 
 XRB, whose snapshot has eight levels.
 
 \textbf{Block faces at the same level} are interior faces: the rate uses the ghost
-neighbour, and the hop is the BUFFERED exchange.
+neighbor, and the hop is the BUFFERED exchange.
 
 \section{Energy and absorption over a dwell}
 \label{sec:energy}
@@ -231,7 +231,7 @@ a dwell of path $ct$ has Compton parameter $y = \theta\,n_e\sigma_T\,ct$ and the
 energy is $x_f kT_c$ with $x_f$ from \texttt{kgreens->Quantile(xi, y, lam, u)}; the
 weight is multiplied by \texttt{kgreens->Survival(xi, y, lam)} when the absorption is
 free-free (\texttt{lam} the cell's free-free parameter as \texttt{MRWStep} forms it from
-\texttt{ff\_cell}), and by $\exp(-\kappa_a\,ct)$ for a grey absorption that is not
+\texttt{ff\_cell}), and by $\exp(-\kappa_a\,ct)$ for a gray absorption that is not
 free-free.  Under \key{abs\_method = prob} the survival is a probability instead and the
 walker is ABSORBED with its complement; under \key{weight} it is a weight and the
 roulette of \texttt{RouletteOrAbsorb} applies below \key{minweight}.  The guards are
@@ -242,7 +242,7 @@ transport photon, and the conversion test includes the guards), and the report c
 the declines by reason.  A long dwell is capped at the table's $y_{\max}$ and the walk
 continues with a second draw, so no energy is ever extrapolated.
 
-Only the Thomson-grey regime is covered; a Klein-Nishina dependence of the leakage
+Only the Thomson-gray regime is covered; a Klein-Nishina dependence of the leakage
 rates on energy would be a per-group rate table, which the XRB bands below 10 keV do
 not need.
 
@@ -262,7 +262,7 @@ adds $s\,wE$ to that face's counter of each of the two cells sharing it, $s=\pm1
 direction of crossing along $+i$ and $E$ the energy carried across (the leaving cell's
 comoving energy; the frame change of the hop is second order in the flux).  Over an
 integration time the counter divided by the face area and \texttt{tint} is the flux
-through the face, and the cell-centred comoving flux along $i$ is the mean of the
+through the face, and the cell-centered comoving flux along $i$ is the mean of the
 cell's two faces.  It is the discrete Fick flux of the lattice, $F=-cD\nabla E$ on the
 grid, so it is consistent with what the lattice solves and needs no model.  The
 counters are a per-block array \texttt{ddmc\_flux(6,k,j,i)} in the comoving frame;
@@ -288,7 +288,7 @@ its own $\chi$ and width (the factor $1/2$ is the face average), and the same in
 \texttt{MCRF}$_i$, since the flux force and the momentum force coincide on the
 lattice.  The sign convention is that of \texttt{UpdateSourceTerms}, where the gas
 gains minus the photon's momentum change.  A photon converting at the start of a flight
-is placed at the cell's centre, and \texttt{DDMCConvert} deposits that move in the flux
+is placed at the cell's center, and \texttt{DDMCConvert} deposits that move in the flux
 (the move as the sign times the half-width) so that the flux remains the sum of every
 move of the sample's energy, but not in the force: the photon reached its scattering
 point by streaming and the force of that leg is in its flight's deposit
@@ -303,7 +303,7 @@ its hops in that cell unchanged.
 counts, with a statistical error set by the gross hop rate; the analog flux there is the
 residual of near-isotropic flights and is no better.  The scattering-binned spectral
 moments (\texttt{Jnu}, \texttt{mom\_flag\_scat}) see only the energies before and
-after a dwell.  Fick's law from the energy-density estimator of neighbouring cells is a
+after a dwell.  Fick's law from the energy-density estimator of neighboring cells is a
 cross-check in the tests, not the product, since it fails in interface cells where
 transport flights also contribute.
 
@@ -336,7 +336,7 @@ its exact lattice solution.  The factor was found on 2026-10-28 by that pair of
 tests, the sphere's error vanishing once it was corrected.)  $P$ exceeds 1 below
 $\chi\Delta \simeq 1.9$ at normal incidence, which is why the threshold must stay at
 2 or above; a value above 1 is clamped and counted.  A converted photon becomes a
-walker at the cell's centre with its energy transformed into the cell's frame.  A
+walker at the cell's center with its energy transformed into the cell's frame.  A
 photon not converted is returned into the cell it came from with an isotropic inward
 direction, at the face, keeping its flight state.
 
@@ -364,26 +364,26 @@ three things happen to it that do not happen in a medium at rest.
 
 \textbf{The walker is carried by its fluid.}  Over a dwell of comoving path $ct$ the
 walker's lab position moves by $\gamma\beta\,ct$, with $\gamma\beta$ the fluid's value
-interpolated linearly across the cell along each axis between the two neighbours (so
+interpolated linearly across the cell along each axis between the two neighbors (so
 that at a face it is the mean of the two cells' values, which is what the one-way
 fluxes of the analog transport across that face add up to).  The dwell is cut at the
 comoving path at which the drift reaches a face of the cell, and the walker then
 crosses that face (\texttt{DDMCAdvect}): into a diffusion cell as a walker, placed a
-hair inside the neighbour (at the neighbour's centre along the axis when that cell's
+hair inside the neighbor (at the neighbor's center along the axis when that cell's
 flow opposes the crossing, so a converging flow does not shuttle it across the face);
 through any other face as a transport photon, isotropic outward in the comoving frame
 from where it is on the face.  An advective crossing deposits no flux and no force: the
 lab moments of the dwell already carry the advective flux $\tfrac{4}{3}\gamma^2 v E_c$
 through the boost of the isotropic comoving field.  A diffusive hop keeps the walker's
-offset from the centre along the face's axis (a translation by one cell), so that hops
-neither advance nor set back the drift; the walker is at the centre only where it
+offset from the center along the face's axis (a translation by one cell), so that hops
+neither advance nor set back the drift; the walker is at the center only where it
 entered the lattice as a photon.  This is the advection $\nabla\cdot(n\boldsymbol{v})$
 of the walker number, exact in expectation, with no numerical diffusion.
 
 \textbf{Energy over a dwell.}  Isotropic radiation in a fluid with velocity divergence
 loses $\tfrac{1}{3}\nabla\cdot\boldsymbol{v}$ of its energy per unit time to the work
 on the fluid, so over a dwell $E \to E\exp(-ct\,\nabla\cdot\boldsymbol{\beta}/3)$ with
-the cell's divergence from centred differences of the neighbours' velocities (stored
+the cell's divergence from centered differences of the neighbors' velocities (stored
 with the rates, \texttt{DDMC\_RATE\_DIV}); the change goes to the energy source term
 like the Compton one.  This is the whole first-order energy effect of the flow on a
 diffusing walker: the redshift a photon accrues is the time integral of
@@ -395,7 +395,7 @@ another velocity keeps its energy.  The crossing photons of the analog transport
 relabelled into the new cell's frame by $-\Delta\boldsymbol{\beta}\cdot\boldsymbol{n}$,
 but relative to the fluid at the face, which moves at the mean of the two cells, that
 relabelling is a bookkeeping offset of $\pm\tfrac{1}{2}\Delta\boldsymbol{\beta}\cdot
-\boldsymbol{n}$ that the wandering to the next centre undoes; the physical loss is the
+\boldsymbol{n}$ that the wandering to the next center undoes; the physical loss is the
 time integral above.  A hop transform through a direction drawn from $W(\mu)$ (the
 first D4 build, and the mean-cosine formula of Smith et al.\ 2018, their equations 19
 and 20) adds a spurious redshift of $1.42/\tau_{\rm cell}$ times the adiabatic one, and
@@ -414,7 +414,7 @@ earlier attempts the measurements rejected, are in Section~\ref{sec:d4}.
 \label{sec:gr}
 
 Under the general pusher the cell's widths are the proper lengths of its coordinate
-edges in the normal observer's tetrad at the cell centre (\texttt{fr.W} of
+edges in the normal observer's tetrad at the cell center (\texttt{fr.W} of
 \texttt{GeneralPusher::MRWFrame}), $\theta$ and $n_e$ are the cell's comoving values,
 and the dwell is a comoving proper time $t$.  Coordinate time advances by
 $\Delta x^0 = \gamma\,ct/(c\,\alpha)$ in code units with $\gamma = u^{\hat t}$ the
@@ -472,21 +472,21 @@ budget stops, table caps, declines by reason (the Kompaneets guards), and the
 \section{What D1 built, where it departs from the sections above}
 \label{sec:d1}
 
-Phase D1 (2026-10-28, branch \texttt{ddmc}): grey elastic scattering in flat space in
+Phase D1 (2026-10-28, branch \texttt{ddmc}): gray elastic scattering in flat space in
 the Cartesian and spherical-polar pushers, one file \texttt{ddmc.cpp} plus the hooks of
 Section~\ref{sec:what}.  The departures from the design, each for a reason found in
 building or testing:
 \begin{itemize}
 \item \textbf{Conversion at the start of a flight.}  A transport photon beginning a
   fresh flight after a scattering in a diffusion cell is converted with probability 1
-  at the cell's centre.  A photon emitted in a diffusion cell flies its first flight
+  at the cell's center.  A photon emitted in a diffusion cell flies its first flight
   before it can be converted, so a direct escape from the top layer of the lattice
-  keeps the position it was born at; the walker's centre placement is the one
+  keeps the position it was born at; the walker's center placement is the one
   $O(\Delta)$ error the method has for emergent light from an emitting medium, and it
   falls with the threshold as the light from the first lattice layer does.  Emission
   inside diffusion cells therefore makes walkers already, which the plan had in D6;
   a photon that reached a diffusion cell through an edge or corner crossing, or across
-  a block face from a neighbour that could not test it, is caught the same way at its
+  a block face from a neighbor that could not test it, is caught the same way at its
   next scattering.
 \item \textbf{The face test precedes the crossing.}  \texttt{DDMCFaceTest} runs on the
   target cell before \texttt{MovePhotonToNextZone}, so a ghost cell across a same-level
@@ -505,8 +505,8 @@ building or testing:
   the problem generator's \texttt{accel\_mask} is shared with the random walk and
   \texttt{mc\_sphere\_isoth} now fills it over the ghosts, so two blocks agree on a
   cell.  A walker whose cell is no longer a diffusion cell (a rebuilt lattice, or a
-  block that disagrees with its neighbour's ghost) is released as an isotropic transport
-  photon at the centre, counted.
+  block that disagrees with its neighbor's ghost) is released as an isotropic transport
+  photon at the center, counted.
 \item \textbf{Moments.}  The hop flux goes straight into the lab moments (and the
   comoving ones when they are accumulated), with a first-order boost when the cell
   moves, rather than through a separate face array; the energy density of a dwell
@@ -535,7 +535,7 @@ sphere agrees with the analog run in the mean escape path to 0.5 percent at 16 a
 cells across for cell depths from 2 to 16, and to 2 to 3 percent at 8 cells across
 whatever the depth (the blocky sphere and its shell), the escape-path distributions
 within the two-sample Kolmogorov scale.  Free-free absorption, monochromatic and so
-grey, agrees under the weight method to $3\times10^{-4}$ in the escaping weight at an
+gray, agrees under the weight method to $3\times10^{-4}$ in the escaping weight at an
 absorbed fraction of 18 percent and under the probability method within the binomial
 error; a case where 99.8 percent is absorbed, an exponential of the path, converges
 from 30 to 6 percent between 16 and 32 cells.  In the cube's moments (depth 5), the
@@ -592,7 +592,7 @@ the table's $x$ range, which for the cells that $\theta\le0.03$ admits lies far 
 the Wien tail, and the free-free sink guard.  Second, the leakage rates, the conversion
 probability and $y$ take the walker's scattering opacity, the thermally averaged
 Klein-Nishina value that the analog run uses, through the per-walker rates
-(\texttt{DDMCRates}, \texttt{DDMCNeighbourExtinction}): with the Thomson rates the
+(\texttt{DDMCRates}, \texttt{DDMCNeighborExtinction}): with the Thomson rates the
 lattice reproduced the Thomson diffusion theory's escape paths exactly while the analog
 run's were 7 to 12 percent shorter at $\theta$ of 0.01 to 0.02, and its spectrum lacked
 the hardening that the energy-dependent escape gives.  The cell guard $\theta\le0.03$ is
@@ -650,7 +650,7 @@ The test found a bug in the generator, not in the exchange: \texttt{mc\_sphere\_
 kept the indices of the cell holding the origin in file-scope variables that every
 block's problem generator overwrote, so the emitting block used the last block's values.
 With 8 blocks the last block holds the origin and nothing showed; with 27 or 64 the
-point source was born with wrong indices, sent to the wrong neighbour and destroyed on
+point source was born with wrong indices, sent to the wrong neighbor and destroyed on
 arrival, 20 to 50 percent of the photons under either pusher.  The origin cell is now
 found on the emitting block in \texttt{InitializePhoton}.
 
@@ -675,14 +675,14 @@ walkers.  A scratch build with the hop transform switched off moved the expansio
 energy by 9 percent ($\beta = 0.1$) and 36 percent ($\beta = 0.3$), the size of that
 transform, in the wrong direction and far short of the analog's cooling.
 
-\textbf{First attempt: drift at the cell-centre velocity, the divergence term, no hop
+\textbf{First attempt: drift at the cell-center velocity, the divergence term, no hop
 transform.}  Uniform flow right to 5 percent in the paths (1 percent at $\beta = 0.3$)
 and 2 percent in the energy; the expansion still 21 percent slow to escape and 6
 percent cold at $\beta = 0.1$.  Interpolating the drift velocity across the cell
 (so that the face velocity is the mean of the two cells', as the analog's one-way
 fluxes make it) took the expansion to 16 percent.  The cube with the same flows, no
 interface, was then 8 percent (uniform) and 18 percent (expansion) slow: the error was
-in the interior.  The cause was the hop placing the walker at the neighbour's centre:
+in the interior.  The cause was the hop placing the walker at the neighbor's center:
 a drifting walker sits on average in the downstream half of its cell, so every hop set
 it back by a quarter of a cell.  A hop that keeps the walker's offset (a translation by
 one cell) made the cube agree in the mean path to 0.5 percent in both flows and in
@@ -723,7 +723,7 @@ as first written were wrong and are replaced there: the hop transform is not a
 physical shift for a diffusing walker (it double counts the adiabatic loss by
 $1.42/\tau_{\rm cell}$ and misses the rest); the advection cannot be left out at
 $\beta\tau_{\rm cell}$ of order one, where it sets the residence time; and the walker is
-not at the cell's centre, only where it entered as a photon.  The random walk's
+not at the cell's center, only where it entered as a photon.  The random walk's
 advection room, which declines steps that would leave the cell, has no counterpart:
 the walker crosses.
 
@@ -771,7 +771,7 @@ Frequencies are $x = (\nu - \nu_0)/\Delta\nu_D$ with $\Delta\nu_D = \nu_0 v_{\rm
 $v_{\rm th} = (2kT/m_{\rm H})^{1/2}$, and the damping parameter $a =
 \Delta\nu_L/2\Delta\nu_D = 4.70\times10^{-4}\,(T/10^4\,{\rm K})^{-1/2}$, as in the code.
 The cells of the hot Jupiter are at 3000 to 7000 K, so a grid in the $x$ of each cell
-would put the same bin on different frequencies in neighbouring cells, and a spatial
+would put the same bin on different frequencies in neighboring cells, and a spatial
 hop would have to rescale.  The grid is therefore \textbf{one grid of comoving
 frequencies for the whole mesh}: bin edges $\nu_j$ set once from a reference
 temperature, \key{line\_temp}, in whose Doppler units the keys are read: \key{xmax}
@@ -795,28 +795,28 @@ extinction the lattice uses for the node and for the spatial rates; the transpor
 photon keeps the exact Voigt value at its own frequency.
 
 A node $(i,j)$ is a diffusion node when $k_{i,j}\,\Delta_{\rm min} \ge$ \key{tau}, the
-same key and the same smallest-width rule as the grey lattice, tested over the ghost
+same key and the same smallest-width rule as the gray lattice, tested over the ghost
 cells as in Section~\ref{sec:faces}.  Since $k_{i,j}$ falls as $a/\sqrt\pi x^2$ in the
 wings, the lattice of a cell is a contiguous band $|x| \le x_{\rm edge}(i)$ around line
-centre, widest where $n_{\rm H}$ is highest; the base of the hot Jupiter atmosphere
+center, widest where $n_{\rm H}$ is highest; the base of the hot Jupiter atmosphere
 ($\tau_0 \sim 10^5$ across a cell) has $x_{\rm edge} \approx 20$ at threshold 3, and
 the band closes as the wind ionizes.  \textbf{Storage}: $k_{i,j}$ for every (cell, bin)
 and the node flag, $9\,n_{\rm bin}$ bytes per cell ($n_{\rm bin} = 2\,$\key{xmax}$/$\key{dx}
 $+ 1$); 80 bins on the hot Jupiter's $128\times33\times33$ mesh is 100 MB over all
-ranks.  The rates are formed per dwell from $k_{i,j}$ and the neighbours' values, as
-\texttt{DDMCRates} already forms the grey ones per walker, so nothing else is stored.
-The divergence and widths of the grey table stay per cell.
+ranks.  The rates are formed per dwell from $k_{i,j}$ and the neighbors' values, as
+\texttt{DDMCRates} already forms the gray ones per walker, so nothing else is stored.
+The divergence and widths of the gray table stay per cell.
 
 \subsection{Rates and the dwell}
 
 Per unit comoving path, for a walker at node $(i,j)$:
 \begin{align}
 k^{\delta i}_{\rm space} &= \frac{2}{3\Delta_i\,(k_{i,j}\Delta_i + k_{\delta i,j}\Delta_{\delta i})}
-\quad\text{into a diffusion neighbour in the same bin,}\qquad
+\quad\text{into a diffusion neighbor in the same bin,}\qquad
 \frac{2}{3\Delta_i\,(k_{i,j}\Delta_i + 2\lambda)}\quad\text{otherwise;}
 \label{eq:kspace}\\
 k^{\delta j}_{\rm freq} &= \frac{1}{\Delta x_j}\;\frac{1}{k_{i,j}^{-1}\Delta x_j + k_{i,\delta j}^{-1}\Delta x_{\delta j}}
-\quad\text{into either neighbouring bin (their equation 11),}
+\quad\text{into either neighboring bin (their equation 11),}
 \label{eq:kfreq}
 \end{align}
 with $\Delta x$ in the cell's own Doppler units.  Equation~\ref{eq:kspace} is the D1
@@ -839,17 +839,17 @@ The walker carries its comoving energy \texttt{ep} as now; its bin is read from
 frequency is not followed: the bin is the state.  Three rules, all settled by D4:
 \begin{itemize}
 \item \textbf{A spatial hop keeps \texttt{ep}.}  The comoving frequency, measured from
-  the local line centre, is continuous across a face (Section~\ref{sec:moving}); the
+  the local line center, is continuous across a face (Section~\ref{sec:moving}); the
   Doppler correction of their equations 19 and 20 (a relabelling by $-\Delta
   \boldsymbol{\beta}\cdot\boldsymbol{n}$ with a mean cosine $f_\mu$, which they call
   the weak point of their treatment) is not applied, for the reason given there and
   measured in Section~\ref{sec:d4}.  The bin is recomputed on arrival from the
-  neighbour's $T$, which is the temperature rescaling they apply.
+  neighbor's $T$, which is the temperature rescaling they apply.
 \item \textbf{The velocity gradient acts over the dwell}, as the adiabatic term of
   Section~\ref{sec:moving}: $\dd\ln\nu = -\tfrac13\nabla\!\cdot\!\boldsymbol{\beta}\,
   \dd(ct)$, applied to \texttt{ep}, after which the bin is recomputed; a walker whose
   bin changed by the drift is treated as having crossed that frequency face (a hop
-  into the neighbouring node if it is a diffusion node, an emergence otherwise), with
+  into the neighboring node if it is a diffusion node, an emergence otherwise), with
   no deposit.  In the hot Jupiter wind, $\nabla\!\cdot\!\boldsymbol{v} \sim v/r \sim
   2\times10^{-9}\,{\rm s^{-1}}$ over a trapping time of $10^5$ s moves a photon by
   about two Doppler widths to the red: a real effect, and the only velocity effect the
@@ -878,8 +878,8 @@ approximation begins only inside.  (R1 found otherwise: the entry needs the
 probability of equation~\ref{eq:pfreq}, Section~\ref{sec:r1}.)  A walker leaves the lattice in frequency by the
 leakage of equation~\ref{eq:kfreq} into a thin bin (emergence, frequency drawn in
 that bin).  Smith et al.\ (their Section 5.1) leave the frequency hybrid open and
-note that a central bin that blocks leakage across line centre cannot reproduce the
-red/blue peak asymmetry of a flow; here the core bin spans line centre and a walker in
+note that a central bin that blocks leakage across line center cannot reproduce the
+red/blue peak asymmetry of a flow; here the core bin spans line center and a walker in
 it leaks to either side by equation~\ref{eq:kfreq} with the core's own $k_{i,0}$,
 which is their scheme and has the same limitation.  R2 measures it.
 
@@ -921,7 +921,7 @@ scatterer density, whichever scattering method the run names, so the hot Jupiter
 \texttt{scattering = user} is served), \key{line\_temp} (the reference temperature of
 the grid, no default), \key{xmax} (default 40), \key{dx} (default 1),
 \key{core\_width} (default 3.3), beside \key{enable}, \key{tau}, \key{emergence},
-\key{report}.  The grey lattice is unchanged when \key{line = none}.  The report adds
+\key{report}.  The gray lattice is unchanged when \key{line = none}.  The report adds
 the frequency hops and the frequency emergences (at the grid's edge and into thin
 bins) to the counts it prints, and the number of diffusion nodes beside the number of
 cells with any node.  The scatterings-by-depth histogram of \key{report} bins the
@@ -945,7 +945,7 @@ periodic in $x$ and $y$) for a slab.
   limit barely reached), the escaping spectrum and the time to escape, as the
   Compton sphere was compared: this is the check of the interface and the core bin
   against the exact kernel, where the analytic solutions are not yet valid.  Gate:
-  agreement within the two-sample scale to the extent the static grey sphere gave,
+  agreement within the two-sample scale to the extent the static gray sphere gave,
   the deviation recorded against $a\tau_0$.
 \item Resolution: the cell size and the bin width scanned together along Smith's
   matching line, $\Delta x^3/a\tau_0 \approx 2.5\,\Delta z^2/R^2$ (their equation 37),
@@ -999,7 +999,7 @@ extinction, the per-cell node band, the frequency rates, the frequency hop, emer
 and entry) over \texttt{ddmc.cpp}, which now asks one membership test,
 \texttt{DDMCIsNode(cell, energy)}, wherever it read the cell mask, and takes the
 walker's extinction from the bin under the line; the pushers are unchanged.  The
-refactor of \texttt{ddmc.cpp} was held bitwise against the pre-R1 binary on the grey
+refactor of \texttt{ddmc.cpp} was held bitwise against the pre-R1 binary on the gray
 runs (the cube with a homologous flow, the refined multi-block sphere) before the line
 code went in, and the finished line code leaves those runs bitwise too.
 
@@ -1041,7 +1041,7 @@ code went in, and the finished line code leaves those runs bitwise too.
 \item \textbf{The node band is stored as its edge}, the offset of the outermost node
   bin from the core on either side (\texttt{ddmc\_line\_edge}, $-1$ when not even the
   core is a node), since $k_{i,j}$ falls away from the core.  A cell is a diffusion
-  cell (\texttt{ddmc\_cell}) when its core is a node, and the grey code's test of the
+  cell (\texttt{ddmc\_cell}) when its core is a node, and the gray code's test of the
   cell comes first everywhere, the bin test after it.
 \item \textbf{A frequency hop draws the frequency uniformly in the new bin}, as the
   walker's energy must lie in its bin for the bin to be read from it; the note kept
@@ -1055,7 +1055,7 @@ code went in, and the finished line code leaves those runs bitwise too.
   x^2$ to $1.4\times10^{-6}$.
 \item \textbf{The walker's extinction is the bin's}: \texttt{scp} is $k_{i,j}$ of its
   bin, reset at every frequency hop, and the rates are formed per dwell from it and
-  the neighbours' bin extinctions; the D1 rate table is not used under the line, and
+  the neighbors' bin extinctions; the D1 rate table is not used under the line, and
   its \texttt{chi} is the core bin's $k$ so that the report's depth histogram and the
   level-jump counts read as before.
 \item \textbf{The scattering count saturates} at \texttt{INT\_MAX}: a dwell at
@@ -1092,9 +1092,9 @@ $L = 120$, $x_e = 60$ and $\Delta x = 10$, 5, 2.5: converting every crossing giv
 
 \textbf{The test medium.}  \texttt{mc\_sphere\_lya} first kept the lattice to the
 cells wholly inside the escape surface, as \texttt{mc\_sphere\_isoth} does; at a cell
-depth of $10^7$ at line centre a photon emerging into one of the cut cells scattered
+depth of $10^7$ at line center a photon emerging into one of the cut cells scattered
 $10^6$ times there, and 99.9 percent of the sphere's scatterings were in those cells
-(2.9 s per photon at $a\tau_0 = 10^5$).  The medium is now the cells whose centres lie
+(2.9 s per photon at $a\tau_0 = 10^5$).  The medium is now the cells whose centers lie
 inside the radius, every one of them a lattice cell, and the cells beyond hold
 $10^{-20}$ of the density with the escape surface running through them; the driver
 takes the exact solution at the radius of a sphere of the medium's volume (0.998 of
@@ -1171,7 +1171,7 @@ the moment hook \texttt{UpdateMomentsAcceleration} that only it called: the rand
 walk's resonance step of the general pusher, a single-sphere escape with a fixed
 threshold of 1000 that never reached the legacy pushers the Lyman alpha runs use.
 \key{<randomwalk> enable} with \key{scattering = resonance} is now refused at start-up
-with a message naming the frequency lattice.  The grey runs stay bitwise.
+with a message naming the frequency lattice.  The gray runs stay bitwise.
 
 \textbf{Frame bookkeeping verified apart from the drift.}  A uniform flow along $z$
 at three Doppler widths has every Doppler transform of a moving medium (at each
@@ -1230,7 +1230,7 @@ discretization at this bin width, and not a code error; the mean shift $-1/x$ of
 wing kernel is what makes the kinetic process the diffusion the rates discretize, and
 a toy without it disagrees with the lattice even at rest.
 
-\textbf{Judgement.}  The lattice carries a moving line: a strong expansion
+\textbf{Judgment.}  The lattice carries a moving line: a strong expansion
 (ten Doppler widths at the surface) to the sampling scale in the spectrum, a weak one
 (one Doppler width) with the red fraction high by 0.01 to 0.02 and the mean $x$ redder
 by 1 to 1.5 Doppler widths out of 13, and the escape paths within 5 percent at the
@@ -1240,7 +1240,7 @@ regime; the error there is of the size of the lattice's static discretization at
 cells, and smaller than the difference between the two analog resolutions of the
 scan.  The red/blue peak asymmetry is carried by the drift in the wing bins and the
 erasure in the core, which is the mechanism Smith et al.\ could not reproduce with a
-core bin that blocks leakage across line centre; here the core bin does not block it,
+core bin that blocks leakage across line center; here the core bin does not block it,
 and the asymmetry comes out right to the accuracy above.
 
 \section{What R3 built: spherical polar, the polar axis, and the core's kinetic exit}
@@ -1256,7 +1256,7 @@ geometry already took the spherical pusher's cell widths; the moving medium of D
 not.  The dwell's loss now carries the geometric terms of the divergence,
 $2\beta_r/r + \cot\theta\,\beta_\theta/r$, and the drift converts the comoving
 displacement into coordinate steps with the scale factors $r$ along $\theta$ and
-$r\sin\theta$ along $\phi$ at the cell's centre.  Two guards came with it: a face of
+$r\sin\theta$ along $\phi$ at the cell's center.  Two guards came with it: a face of
 a direction the mesh does not resolve (one cell, periodic or reflecting) is no
 interface, since the medium beyond it is the same cell, and the node test refuses an
 index beyond the array in such a direction.  \texttt{mc\_sphere\_lya} gained the
@@ -1285,7 +1285,7 @@ faces), fixed in passing.
 10^6$ then failed with its spectrum far too wide (median $|x|$ 103 against the exact
 90, a Kolmogorov distance ten times the sampling scale) and $9.5\times10^6$ analog
 scatterings per photon where the Cartesian sphere at the same depth spends five
-thousand, nearly all of them at line centre inside diffusion cells, where a transport
+thousand, nearly all of them at line center inside diffusion cells, where a transport
 photon converts at its first scattering.  An instrumented build showed those photons
 carrying a negative scattering count.  A dwell adds the scatterings it stands for to
 the photon's integer column \texttt{nscp}, saturating at \texttt{INT\_MAX} when the
@@ -1306,7 +1306,7 @@ sphere at $a\tau_0 = 10^6$ cost what a lattice run costs (1562 scatterings and 1
 dwells per photon) and was still 15 percent too wide in the median, where the
 Cartesian sphere at the same depth is right.  The leakage rate of D1 is the box form,
 $1/\Delta$ times $D/\delta$ with $D$ the harmonic mean of the diffusion coefficients
-on the two sides and $\delta$ the width between the centres, and its $1/\Delta$ is the
+on the two sides and $\delta$ the width between the centers, and its $1/\Delta$ is the
 face's area over the cell's volume only for a box.  A spherical polar cell has an
 outer radial face larger than its inner one, so a walker in the inner cells, where
 the shell source puts every photon, leaked inward as readily as outward and stayed
@@ -1317,7 +1317,7 @@ the factor $(A_f/V)\,\Delta$ of each face (\texttt{DDMCFaceFactors}, 1 for a box
 the innermost cell of the test mesh 0.14 inward and 2.3 outward, 0.97 and 1.03 at the
 outer edge, 0 for a face on the axis and up to 2 for the other $\theta$ face of a cell
 at the pole, whose cone has more surface away from the axis than the box estimate),
-in the grey table and in the per-dwell rates alike, while the frequency rates, which
+in the gray table and in the per-dwell rates alike, while the frequency rates, which
 are per unit path, take none.
 With them the spherical sphere at $a\tau_0 = 10^6$ agrees with Dijkstra et al.\ in
 the median of $|x|$ to 0.01 bin (89.96 against 89.80) and in the Kolmogorov distance
@@ -1419,7 +1419,7 @@ spectrum and none in the transmission.  It is a shift of weight from 20 to 50 km
 cells, where the analog scatterings of the lattice run fall in cells 1 to 16 mean
 free paths deep at the photon's frequency; the band there is the core bin alone.  A
 core photon at $|x|$ of 2 to 3 sees a cell $e^{-x^2}$, a hundredth to a thousandth,
-as deep as a photon at line centre does, and in the analog run it streams out of
+as deep as a photon at line center does, and in the analog run it streams out of
 the base at 25 to 40 km/s; the lattice, which admitted the core bin on its
 bin-averaged extinction, held that photon in the cell until it left the core at
 $|x| > 3.3$ and escaped at 50 to 100 km/s.  A narrow core (\key{core\_width} 1.3 with
@@ -1429,7 +1429,7 @@ their own averages where their outer edges are thin, and the trap is the same.
 extinction at the core's edge, $k(x_c)\,W \ge$ \key{tau}, where a wing bin keeps
 its mean (its extinction varies little across it); the sphere tests are far above
 that line (the cell at $a\tau_0 = 10^5$ is 280 deep at $x_c$) and the hot Jupiter's
-base is far below it (a cell must be $7\times10^4$ deep at line centre for the
+base is far below it (a cell must be $7\times10^4$ deep at line center for the
 core bin at 8000 K), so there the lattice does not engage, which is the right
 answer: the frequency lattice accelerates a medium whose cells are thick at every
 frequency of the bin, and the hot Jupiter's base is not.  Where it does engage the
@@ -1458,7 +1458,7 @@ across a periodic mesh boundary is not a lattice cell, so a walker emerges and
 reconverts at every periodic crossing, a cost and a small interface bias that the
 tests carry and R1 left in place.  And the one-dimensional toy's kinetic core carries
 no path while its lattice core bin does, so its path comparison overstates the
-lattice's path by the core's share, an accounting artefact and not a residence
+lattice's path by the core's share, an accounting artifact and not a residence
 defect.
 
 \section{What R4 built: the core edge inside the Doppler core}
@@ -1468,7 +1468,7 @@ defect.
 photoionization, equal weights, the analytic 7000\,K atmosphere of
 \texttt{\~{}/mc\_test/hot\_jupiter/combo}; 128 radial cells with \key{x1rat} 1.02 over
 1 to 8 planet radii, 33 cells in each angle) the lattice of R3 holds no cell: the base is
-$7\times10^4$ deep at line centre across a cell and 1.3 at $|x| = 3.3$.  Yet with 1000
+$7\times10^4$ deep at line center across a cell and 1.3 at $|x| = 3.3$.  Yet with 1000
 stellar photons per cycle 84 percent of the scatterings fall in cells more than 4000 mean
 free paths across at the photon's frequency, 96 percent of the photons never scatter,
 and one photon of the thousand made 330\,000 scatterings and lived 157 of the cycle's
@@ -1529,12 +1529,12 @@ the bin-mean $k$, which is $e^{x_c^2}/(2 x_c^2)$ too large at the edge frequenci
 carry the flux (a factor 20 at $x_c = 2.6$, 700 at 3.3); the slab and sphere tests
 cannot see it, their core mean free path being $10^{-6}$ of the medium.  With $J$ flat
 across the node each face's rate is now the average over the node of the per-frequency
-rate $2/(3W(k(x)W + k_n(x)W_n))$, the neighbour's node or the boundary form by frequency
+rate $2/(3W(k(x)W + k_n(x)W_n))$, the neighbor's node or the boundary form by frequency
 (\texttt{DDMCLineCoreRates}, Simpson on 64 intervals in $x = x_c\cos\theta$, which
 resolves the $e^{x^2}$ rise at the edge; the per-dwell rates replace the table's for a
 core walker in \texttt{DDMCRates}); the frequency at which the walker crosses a face is
 drawn in proportion to that face's per-frequency rate and then tested against the
-neighbour's node, hop or emerge at that frequency (\texttt{DDMCLineCoreDraw}; an
+neighbor's node, hop or emerge at that frequency (\texttt{DDMCLineCoreDraw}; an
 advective crossing draws uniformly over the node); the force deposit of a crossing uses
 $k$ at that frequency (\texttt{DDMCDepositExtinction}, \texttt{DDMCLineKPhoton}), and so
 does the conversion probability of a transport photon at a face.
@@ -1582,12 +1582,12 @@ both, the net flux through the deep atmosphere being the 90 photons in 20\,000 t
 reach the inner boundary.  The slab of \texttt{coreedge} can, every photon crossing the
 lattice, with \texttt{mcsrc} and \texttt{mclab} outputs.  Two findings.  The test's
 mesh puts the source on a cell face, and the lattice then moves it half a cell: a
-converting photon is placed at its cell's centre, so the source sits at the centre of
+converting photon is placed at its cell's center, so the source sits at the center of
 the cell holding the origin, the escape split goes 0.516/0.484 and the source cell's
 flux is zero; a mesh shifted by half a cell removes all of it.  On that mesh the
 lattice's flux was 8 percent low beside the source and 1.5 percent low across the slab
 against an analog flux flat to 0.1 percent: the move from the scattering point to the
-centre at a birth conversion was never deposited, and a photon that enters a diffusion
+center at a birth conversion was never deposited, and a photon that enters a diffusion
 cell through a face and converts loses the displacement from that side.
 \texttt{DDMCConvert} now deposits the move in the flux, which is then conservative to
 0.1 percent, and not in the force: charged at a hop's extinction, the node's harmonic
@@ -1604,7 +1604,7 @@ analog's across the slab and 1.12 in the edge cells.  The lattice's force in a c
 cell is therefore the diffusion closure's, right in the mean to the lattice's order and
 with a correct error estimate, and not the noisier estimator the earlier sections
 feared: the slab's per-cell errors are a quarter of the analog's at the same photon
-count, the dwell replacing thousands of cancelling kicks by a few hops of definite
+count, the dwell replacing thousands of canceling kicks by a few hops of definite
 sign.  The measurement is now the \texttt{force} check of \texttt{sphere\_lya.py} (an
 \texttt{-hdf5} build): the shifted slab, the lattice at $10^5$ photons against the
 analog run at $10^4$, gated on the flatness of the lattice's flux within each half,
@@ -1625,7 +1625,7 @@ Settled with the user on 2026-10-28.
 \item The emergence distribution: both \key{asymptotic} and \key{isotropic} are built
   behind the key, and the disk atmosphere against Feautrier in D1 picks the default
   (Section~\ref{sec:interface}).  No choice is made before the test.
-\item Level jumps: a face whose neighbour block is at another refinement level is a
+\item Level jumps: a face whose neighbor block is at another refinement level is a
   boundary face in both directions (a walker emerges through it, a transport
   photon converts on the far side by the usual probability).  Exact, and only costs a
   conversion per crossing; the split-face rates of Densmore et al.\ (2007) are the

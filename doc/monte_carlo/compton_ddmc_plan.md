@@ -6,7 +6,7 @@ phases D0 to D3 first (they build the lattice, the interface and the block machi
 both scatterings share, where an exact reference exists), the XRB phases D4 and D5 as a
 separate decision after D3, and the resonance phases R0 to R3 from D3 on.  D0
 (`ddmc_guide.tex`): the formulas derived with their units; ghost zones verified to hold
-the neighbours' primitives across block faces and levels before the Monte Carlo arrays
+the neighbors' primitives across block faces and levels before the Monte Carlo arrays
 are built; the per-cycle time budget found not to be a stop today (a photon that
 exhausts `dtp` is scattered in place every pass).  The six decisions of the guide's
 Section 14 were settled with the user the same day: both emergence distributions built;
@@ -16,7 +16,7 @@ enabled; and a held status for photons that exhaust the cycle budget is wanted a
 general feature of dynamic runs, outside the lattice's hook list, so it is a separate
 item and not a phase here.  D1 (`src/monte_carlo/ddmc.cpp`, hooks in the Cartesian and
 spherical-polar pushers; the guide's Section 13 lists where the build departs from the
-design): grey Thomson scattering, free-free or grey absorption over the dwell, both
+design): gray Thomson scattering, free-free or gray absorption over the dwell, both
 interface directions, the moments and force by the face-hop estimators, block-face hops
 and conversions, the counters and the report line.  Tests, against the analog run of the
 same deck (`tst/montecarlo/sphere_compton/ddmc_cube.py`, `sphere_compton.py --ddmc`,
@@ -85,7 +85,7 @@ hires snapshot is 114 GB): the `d01_emis2` deck with `<ddmc> report = true`, 100
 and `tau` of 2, 3 and 4, whose report line gives the diffusion cells and the share at
 level jumps; the split-face rates are built if that share is above about a fifth.
 D4 (moving medium, 2026-10-30): the design note's hop transform (a W(mu) direction
-drawn at the hop, the energy taken to the lab and into the neighbour's frame) with the
+drawn at the hop, the energy taken to the lab and into the neighbor's frame) with the
 walker at rest in the lab failed the moving Compton sphere outright: at beta 0.1 the
 escape paths were 2.1 times the analog's in a uniform flow and 1.8 times in a homologous
 expansion (`--profile homologous`, added to `mc_sphere_isoth` and the sphere driver), since
@@ -97,7 +97,7 @@ block face; otherwise an emergence isotropic outward in the comoving frame), dep
 no flux because the dwell's boosted isotropic field already carries the advective flux;
 over a dwell the energy loses exp(-c t div(beta) / 3), the work done on an expanding
 fluid, with the divergence stored in the rate table (`DDMC_RATE_DIV`); a hop keeps the
-walker's comoving energy and its offset from the centre (the design's hop transform
+walker's comoving energy and its offset from the center (the design's hop transform
 double counts the adiabatic loss by 1.42 / tau_cell and on its own gives only that
 fraction of it; a hop that recentred the walker set a drifting walker back a quarter
 cell per hop, 8 to 18 percent slow in the interface-free cube, which `ddmc_cube.py
@@ -143,9 +143,9 @@ photon scatters 1e4 to 1e6 times in one cell.  The region step of the random-wal
 The outline made (cell, energy group) one lattice with Chang-Cooper rates between
 adjacent groups.  That is the form Smith et al. need for Lyman alpha, where the spatial
 leakage depends on the frequency bin through the line profile.  For Compton scattering
-below the Klein-Nishina regime the extinction is Thomson and grey: the spatial leakage
+below the Klein-Nishina regime the extinction is Thomson and gray: the spatial leakage
 rates do not depend on the photon's energy at all, so space and energy decouple.  The
-dwell in a cell is then drawn from the grey leakage rates alone, and the energy after a
+dwell in a cell is then drawn from the gray leakage rates alone, and the energy after a
 dwell of comoving path c t at the cell's theta is drawn from the Kompaneets Green's
 function at y = theta n_e sigma_T c t, with the free-free survival from the same table.
 This is exactly what `MRWStep` already does (`kgreens->Quantile(xi, y, lam, u)` and
@@ -212,36 +212,36 @@ from 980 s to about 380 s.  It is the go/no-go for D4 and D5, measured again in 
 the DDMC's own report before either is started; the resonant line is where the method
 pays by orders of magnitude (Section 4).
 
-### 2.4 Neighbour data and refinement boundaries, which the outline did not mention
+### 2.4 Neighbor data and refinement boundaries, which the outline did not mention
 
-The leakage rate through a face needs the neighbour cell's extinction and width.  The
+The leakage rate through a face needs the neighbor cell's extinction and width.  The
 block's `rho`, `tgas` and `species` arrays are allocated with ghost zones and filled
 from the hydro primitives over `FillBounds`, which spans the ghosts; the hydro's own
 boundary functions fill those, including prolongation across levels.  D0 verifies on a
 two-block run (and at a level jump) that the ghost values of `species` match the
-neighbour's active cells after a snapshot read, since a static run from `grid_from_file`
-applies the boundaries once at startup.  The neighbour's width comes from `pcoord`,
+neighbor's active cells after a snapshot read, since a static run from `grid_from_file`
+applies the boundaries once at startup.  The neighbor's width comes from `pcoord`,
 which also covers the ghosts.
 
-The XRB snapshot has eight levels of static refinement.  At a face whose neighbour is at
+The XRB snapshot has eight levels of static refinement.  At a face whose neighbor is at
 another level one coarse face touches four fine cells that do not align with it.
-Densmore 2007 handles unequal neighbours by splitting the face and weighting the
+Densmore 2007 handles unequal neighbors by splitting the face and weighting the
 sub-face rates by area; that is the complete treatment.  The first build does the
 simple exact thing instead: a face to another level is a transport interface in both
 directions (a walker reaching it emerges through it with W(mu), a transport photon
-crossing it into a thick cell converts by P), whatever the neighbour's thickness.  The
+crossing it into a thick cell converts by P), whatever the neighbor's thickness.  The
 report counts hops stopped at level jumps; the split-face rates are the follow-up only
 if that count is large.  This is why block and rank crossings come in D3 and not at
 the end.
 
-### 2.5 Walker bookkeeping: the photon with a flag, at the cell centre
+### 2.5 Walker bookkeeping: the photon with a flag, at the cell center
 
 A walker is a `Photon` with a new integer column `ddmcp` (0 transport, 1
-diffusing), its position set to the cell centre and its direction unused.  Then
+diffusing), its position set to the cell center and its direction unused.  Then
 `PackAll`, the block exchange, the outputs, the load balancer's payload and the restart
-record carry it unchanged, `UpdateZone` and the boundary functions work on the centre,
+record carry it unchanged, `UpdateZone` and the boundary functions work on the center,
 and a hop into a cell on another block is the existing BUFFERED path landing in the
-neighbour's face cell.  The alternative, a separate list, would duplicate all of that.
+neighbor's face cell.  The alternative, a separate list, would duplicate all of that.
 The block loop needs one guard: `TransferPhotonsOnBlock` scatters every photon that
 returns from `Move` as EVOLVING, so a walker that returns on the cycle
 budget must be skipped there.  (D0 also records how a transport photon that exhausts
@@ -294,12 +294,12 @@ a step, which costs these hooks and no others outside the file:
 - `Photon`: the integer column `ddmcp`, registered only when the feature is on.
 - `TransferPhotonsOnBlock`: the guard that skips the scatter for a walker.
 - `SetupBlockFromFluid`: one call that builds the per-cell rate table, with the
-  level-jump test from the block's neighbour information.
+  level-jump test from the block's neighbor information.
 - `montecarlo.cpp`: the `<ddmc>` keys, the counters and the report lines.
 
 Mesh boundaries need no code: a lattice face on the domain edge is a transport
 interface, so the ordinary boundary function sees a photon.  A hop to another block
-lands the walker at the cell centre and the BUFFERED exchange carries it with its
+lands the walker at the cell center and the BUFFERED exchange carries it with its
 flag.  D0 checks every design choice against this list; anything that needs a hook
 beyond it is a decision for the user.
 
@@ -307,7 +307,7 @@ beyond it is a decision for the user.
 
 No published DDMC for Compton scattering or the Kompaneets equation was found
 (search of 2026-10-28).  The nearest relatives: Densmore, Thompson & Urbatsch 2012
-(frequency-dependent DDMC: grey diffusion below a frequency threshold, transport
+(frequency-dependent DDMC: gray diffusion below a frequency threshold, transport
 above); Wollaeger et al. 2013 (SuperNu: multigroup DDMC with Doppler shifts between
 groups in an expanding medium, the closest moving-medium precedent); Abdikamalov et al.
 2012 (energy-dependent DDMC for neutrinos); Cleveland & Gentile 2014 (teleportation
@@ -316,24 +316,24 @@ and the only published frequency-lattice DDMC for a scattering line.
 
 ## 3. The method in this code
 
-Everything is a cell-centre quantity in the cell's comoving frame; under the general
-pusher the frame is the cell-centre tetrad and lengths are proper widths along the
+Everything is a cell-center quantity in the cell's comoving frame; under the general
+pusher the frame is the cell-center tetrad and lengths are proper widths along the
 cell's edges, which `CellGeometry` and `MRWFrame` already supply.
 
 - **Lattice and rates.**  Per cell, per transport cycle, in `SetupBlockFromFluid` after
   the number densities (rebuilt on restart and redistribution, so nothing is carried):
   the Thomson extinction chi = n_e sigma_T, the full widths Delta_m, the cell optical
   depth tau_cell = chi min_m Delta_m, and six face leakage rates per unit comoving path,
-  k_f = (2 D_c / Delta_c) / (Delta_c + Delta_n D_c / D_n) into a diffusion neighbour and
-  k_f = (2 D_c / Delta_c) / (Delta_c + 2 lambda / chi_c) into a transport neighbour or
+  k_f = (2 D_c / Delta_c) / (Delta_c + Delta_n D_c / D_n) into a diffusion neighbor and
+  k_f = (2 D_c / Delta_c) / (Delta_c + 2 lambda / chi_c) into a transport neighbor or
   across a level jump, with D = 1 / (3 chi).  Stored as `ddmc_rate(7, k, j, i)` with the
-  total.  Grey, so one table per cell.
+  total.  Gray, so one table per cell.
 - **Dwell.**  Path c t = -ln(xi) / k_tot, capped by the cycle budget `dtp`, by the
   Kompaneets table's y range and by `accel_pmax`-style survival if wanted; the channel
   by the k_f proportions.  A capped dwell leaves the walker in its cell.
 - **Energy and absorption.**  y = theta n_e sigma_T c t at the cell's theta; new energy
   from `Quantile(xi, y, lam, u)`, weight times `Survival(xi, y, lam)` (free-free) or
-  exp(-kappa_a c t) (grey absorption that is not free-free); `abs_method = prob` draws
+  exp(-kappa_a c t) (gray absorption that is not free-free); `abs_method = prob` draws
   absorption from the survival instead.  The scatterings replaced, n_e sigma_T c t, go
   to `nscp` and the report.
 - **Moments and source terms** (required: fluxes and radiation forces must come out of
@@ -342,7 +342,7 @@ cell's edges, which `CellGeometry` and `MRWFrame` already supply.
   `UpdateMomentsMRW(pphot, ct, mean energy, beta_tet, gam, ip)`.  Comoving flux by the
   face-hop estimator: each hop through a face adds plus or minus w E to that face's
   counter; the net over `tint` divided by the face area is the flux through the face,
-  and the cell-centred flux is the mean of the cell's two faces per direction, which is
+  and the cell-centered flux is the mean of the cell's two faces per direction, which is
   the discrete Fick flux of the lattice and needs no model.  Pressure E/3 on the
   diagonal in the comoving frame, the diffusion closure.  Radiation force: the momentum
   deposited in the gas is chi F / c, equal to minus the gradient of E/3 by Fick's law,
@@ -375,7 +375,7 @@ cell's edges, which `CellGeometry` and `MRWFrame` already supply.
 - **Curved spacetime.**  Proper widths and theta in the tetrad frame per cell; the dwell's
   proper time to coordinate time by u^t as `MRWStep` does (`gam * ct / lapse`); the hop
   transform through the two cells' tetrads with the sampled face direction.  The
-  walker's coordinate position is the cell centre.
+  walker's coordinate position is the cell center.
 - **Time.**  The waiting times are physical; the cycle budget is a stop; a walker
   stays diffusive across cycles; the moments normalize by `tint` as now.
 - **Where it lives.**  A branch at the top of each pusher's per-photon loop: if
@@ -388,7 +388,7 @@ cell's edges, which `CellGeometry` and `MRWFrame` already supply.
 Compton first, as proposed, but with a narrow Compton scope and the resonance work
 starting from D3, not after D6.  The reasons:
 
-- The grey leakage decouples space from energy, so the lattice, the interface, the
+- The gray leakage decouples space from energy, so the lattice, the interface, the
   thresholds and the block machinery, which is most of the code and all of the risk, are
   built and validated without any frequency complication, against an exact reference
   (the Kompaneets Green's function on the uniform sphere) with a test suite that exists
@@ -420,11 +420,11 @@ against Densmore 2007 and Smith et al. 2018 equation by equation, the moving-med
 the GR time conversion, and the walker's life cycle through `Move`, `UpdateZone`, the
 boundary functions, the block exchange and the block loop (with the EVOLVING-on-budget
 guard of Section 2.5).  Verify and record: the ghost values of `species` and `tgas`
-after a snapshot read match the neighbours' active cells across a block face and a level
+after a snapshot read match the neighbors' active cells across a block face and a level
 jump; how an exhausted `dtp` is held between cycles.  Decide and record the key names
 (Section 6).  Gate: the user approves the note.
 
-### D1. Grey DDMC in flat cells, one block, static
+### D1. Gray DDMC in flat cells, one block, static
 
 Build: the `ddmcp` column, the per-cell rate table, the dwell and leakage draw, the
 interface in both directions, the moments, the counters and the report, in the Cartesian
@@ -435,7 +435,7 @@ resolutions:
 - Thomson sphere (`mc_sphere_isoth` at tiny theta, point source), tau 20, 40, 100 over
   8^3, 16^3, 32^3 cells: escape-path CDF quantiles and escaping fraction; the error
   falling with the cell size.
-- The same with grey absorption (`abs_method = weight` and `prob`): absorbed fraction.
+- The same with gray absorption (`abs_method = weight` and `prob`): absorbed fraction.
 - Disk atmosphere against Feautrier (`tst/montecarlo/disk_atmosphere`): the emergent
   intensity versus mu, which tests W(mu) and the conversion probability; and its
   moments, where the flux is the same through every layer and the force is minus the
@@ -497,17 +497,18 @@ albedo floor `<ddmc> albedo_min` built and shown not to be its remedy, the margi
 `<ddmc> margin` of analog cells against an escape boundary built, default 1, and shown
 to close the soft end on the flat and Kerr-Schild shells; the hop redshift built as
 the four-acceleration term with the half-cell terms, verified per photon to 0.01
-percent under the exact static frame, and the frame rebuilt at the photon found to
-carry a spurious velocity on coarse cells, left for decision); item 5 and gates G4 and
-G5 open.  The constructor admits `<ddmc> enable` under the general
+percent; the frame rebuilt at the photon, found to carry a spurious velocity on coarse
+cells, now holds the cell's u^i and renormalizes u^t at the photon, and the lattice's
+velocity differences no longer read a boundary condition's ghost, both applied
+2026-12-15 and gated on the thick shell); item 5 and gates G4 and G5 open.  The constructor admits `<ddmc> enable` under the general
 pusher in any spacetime and refuses it with polarization.
 
 What items 3 and 4 built.  `MonteCarloBlock::DDMCCellVelocity` and `DDMCCellGammaBeta`
 are the one reading of the fluid velocity the walk, the advective crossing and the hop
 deposit take: from `vel` in a flat build, and in a relativistic build from four new
 slots of the rate table (`DDMC_RATE_U` to `+3`, the coordinate four-velocity at the cell
-centre by `FluidFourVelocity`, over the ghosts; `DDMC_RATE_SQRTG`, sqrt(-g) there), the
-divergence slot holding the expansion scalar (sqrt(-g) u^i),i / sqrt(-g) by a centred
+center by `FluidFourVelocity`, over the ghosts; `DDMC_RATE_SQRTG`, sqrt(-g) there), the
+divergence slot holding the expansion scalar (sqrt(-g) u^i),i / sqrt(-g) by a centered
 difference.  The drift of a dwell is u^i ct per unit of coordinate on every axis (the
 flat spherical scale factors apply to the legacy pusher only).  `DDMCComovingEnergy`
 takes `FrequencyShiftComoving` under the general pusher or in GR, and the frame
@@ -548,8 +549,8 @@ cell outside the sphere; not pursued.
 
 What item 1 built.  Under the general pusher the rate table holds the cell geometry
 (`DDMC_NRATE` is 26 slots there, `DDMC_NRATE_LEGACY` 11 otherwise): `DDMCCellGeometry`
-takes the metric at the cell centre, the proper volume sqrt(det gamma_ij) dx1 dx2 dx3,
-the proper area of each face from the induced 2-metric at the face centre, the depth
+takes the metric at the cell center, the proper volume sqrt(det gamma_ij) dx1 dx2 dx3,
+the proper area of each face from the induced 2-metric at the face center, the depth
 along an axis as the volume over the mean of its two face areas (`DDMC_RATE_W`, in cm)
 and the face factor A_f W_a / V (`DDMC_RATE_G`), and from the normal observer's tetrad
 there the fluid's gamma and beta on the legs (`DDMC_RATE_GT`, `DDMC_RATE_BT`; in a flat
@@ -637,14 +638,14 @@ control of the same shell moved to r = 1000, where gravity is 1e-3.
   (2.3 percent above analog), luminosity 1.0025.  In a flat static build the two depths
   are equal, so nothing flat moved.
 - The volume and the areas by quadrature.  `DDMCCellGeometry` took the spatial metric's
-  determinant at the cell centre and at each face centre; it now integrates them over
+  determinant at the cell center and at each face center; it now integrates them over
   the cell and each face by two-point Gauss quadrature along each coordinate (exact for
-  the r^2 of a spherical cell, whose centre value is a quarter low in the first cell from
+  the r^2 of a spherical cell, whose center value is a quarter low in the first cell from
   the origin, 3.6 percent in the second).  On the shell and on the G2 sphere (inner edge
   at 5e8 cm) nothing moved beyond the noise.
 - The conversion order (the "Nan/Inf in UpdateMomentsMRW" warnings, 3 to 9 photons in
   2e6 at a = 0.9 only, none at a = 0).  `DDMCConvert` moved the photon to the cell
-  centre and then projected its wavevector into the comoving frame, so the projection
+  center and then projected its wavevector into the comoving frame, so the projection
   used coordinate components that belong to another point: near the polar axis k^phi
   grows as 1 / sin(theta), and with the a sin^2(theta) off-diagonal metric the comoving
   energy came out negative (the three were at theta 0.0005 to 0.0014 and pi - 0.0005),
@@ -716,7 +717,7 @@ measured deficit per band is 2.5 to 4 times (1 - albedo) at a cell depth of 3.75
 cell depth of 7.5 (the shell over 4 cells, `sph_leg_nx4`, against the same analog run) it
 is 7 to 20 times (1 - albedo): 0.69, 0.79, 0.88 and 0.94 in the four bands from 0.3 to
 1.5 keV.  That is absorption during the lattice's excess residence in the cell against
-the escape face: a photon that scatters near the face is moved to the cell's centre at
+the escape face: a photon that scatters near the face is moved to the cell's center at
 its conversion and dwells at the diffusion rate, an excess path over the analog escaper
 that grows with the square of the cell depth, and the weight lost on it is (1 - albedo)
 times that path.  Without absorption the same excess is the 5 to 9 percent by which the
@@ -786,8 +787,8 @@ two analog runs agree there (0.999 to 1.009) and the two lattices agree from the
 cell out; the report shows 223k face conversions against the legacy's 239k and 72k
 flight-start conversions against 59k.  `DDMCFaceTest` runs only on the face step's own
 crossing; a step that leaves the cell by curvature, shorter than the straight-line face
-step, crosses untested into the diffusion neighbour and converts at its next scattering,
-from the centre.  The quadrature did not change it.  In Cartesian Kerr-Schild the
+step, crosses untested into the diffusion neighbor and converts at its next scattering,
+from the center.  The quadrature did not change it.  In Cartesian Kerr-Schild the
 deflection over a step is 1e-4 of a cell at r = 6, and on the shell r over the width is
 1000, so neither sees it; the fix, if wanted, is to undo a step that ends outside its
 cell and redo it to the crossed face (the straight-line fraction), making every crossing
@@ -817,11 +818,11 @@ four-acceleration of a static observer in Schwarzschild, to six digits, and the
 Keplerian value (`mc_isoth_gr` gained `<problem> keplerian = true`, circular orbits at
 sqrt(M)/(r^(3/2) + a sqrt(M)) with u^t from the full metric) is 17 times smaller a
 cell off the equator with a_phi zero.  A hop takes the mean of the two cells'
-accelerations over the centre-to-centre displacement (`DDMCHop`, before the position is
+accelerations over the center-to-center displacement (`DDMCHop`, before the position is
 moved, so a walker crossing a block face carries the shifted energy); a walker's energy
-is referred to its cell's centre, so `DDMCShiftEnergy` carries the photon's energy from
-where it scattered to the centre at a conversion, from the face to the neighbour's
-centre at a face conversion, and from the centre to where the photon is set down at an
+is referred to its cell's center, so `DDMCShiftEnergy` carries the photon's energy from
+where it scattered to the center at a conversion, from the face to the neighbor's
+center at a face conversion, and from the center to where the photon is set down at an
 emergence or a release.  An advective crossing keeps the energy: the fluid's own
 worldline carries only the adiabatic term, which the dwell applies.
 
@@ -844,9 +845,9 @@ Found on the way, and the reason the gate had to be made with the exact frame: t
 fluid frame rebuilt at the photon's position (`FluidFourVelocity`) takes the cell's
 normal-frame primitive velocity uu^i with the metric at the photon, and uu^i = u^i +
 beta^i u^t varies across a cell even for a fluid at rest (beta^r = 2M/r/(1 + 2M/r) in
-Kerr-Schild), so the frame off the centre moves relative to the fluid by d(uu)/dr
+Kerr-Schild), so the frame off the center moves relative to the fluid by d(uu)/dr
 times the offset: 0.7 to 1.5 percent of c at the faces of the thick shell's cells
-(0.25 M wide at r = 4 to 6).  Every transform made off the centre is Doppler-shifted
+(0.25 M wide at r = 4 to 6).  Every transform made off the center is Doppler-shifted
 by that velocity: the analog run random-walks each photon's energy at infinity by 11
 percent rms over its 900 scatterings (median unbiased, the same at stepsize 0.1 and
 0.02), and the lattice by 6 percent with a +1.5 percent median bias, because its
@@ -856,13 +857,80 @@ runs is therefore 1.8 percent high for the lattice against the stepsize 0.02 ana
 and 1.3 percent of the analog's escapers lie below the physical floor.  The thin G3
 shell (cells 0.00625 wide) cannot see it; the XRB, with cells 0.1 to 0.3 M wide
 where beta^r varies by order unity per M, would broaden every scattering by several
-percent.  The cure is to hold the cell's coordinate spatial four-velocity u^i (at the
-centre, once per build) and renormalize u^t at the photon's position, which is exact
-for a fluid at rest and piecewise constant for a moving one; it changes every
-general-relativistic result statistically and is the user's decision.  Also found: a
+percent.  The cure, applied 2026-12-15: `GetVelocity` stores the cell's coordinate
+spatial four-velocity u^i = uu^i - gamma alpha g^{0i} with the metric at the center
+(`CellMetric`, where the primitives live), and `FluidFourVelocity` holds u^i fixed
+across the cell and solves u^t from u.u = -1 with the metric at the photon (the root
+continuous across the ergosphere; the normal observer at x stands in where the stored
+u^i admits no timelike frame there), which is exact for a fluid at rest and piecewise
+constant for a moving one.  With it the stock analog run conserves each photon's
+energy at infinity to 0.06 percent rms, as the exact frame did.  The lattice did not
+at first: 3.5 percent of its photons came out 10 to 40 percent low, on paths identical
+to the exact frame's, because the same binary with the exact frame forced in the
+ghost cells alone restored it.  A ghost beyond a face that is not a block face holds
+the boundary condition's extrapolation of the primitives (uu^i copied from the edge
+cell, so u^i there is -0.025 to -0.054 at the thick shell's inner ghosts and +0.02
+at the outer), and the rate build's centered differences read it: the divergence
+slot of the boundary cell saw an expansion of 0.05 per M and every dwell there lost
+energy to the adiabatic term, and the acceleration's convective term would read it
+in a flow.  `DDMCRealCell` (an active cell or a ghost across a same-level block face,
+the rule pass 1 already applied to membership) and `DDMCDifferenceCells` (the two
+neighbors where both hold fluid, else the cell and the one that does) now serve the
+divergence in both branches and the convective term, so the differences are
+one-sided at the lattice's boundary faces.  After both: the lattice conserves the
+energy at infinity to 0.075 percent rms per photon with the stock frame, the thick
+shell gate without the exact frame gives 0.9995 +- 0.0011 in the escaping mean
+energy with every band from 0.2 to 15 keV at 1.03 to 1.04 and 1.0233 with the bands
+climbing to 1.31 when the rule is off, and the thin G3 shell is statistically
+unchanged (1.0027 +- 0.0037 in the mean energy, the bands within their errors of
+the earlier run).  The one-sided difference reaches the flat branch too: on the flow
+cube (`ddmc_cube.py --beta --profile homologous`, 16 cells, mb 8) the ghost beyond a
+mesh face holds the edge cell's velocity, so the centered difference gave the edge
+cells half the expansion along that axis, and the one-sided one gives them the
+interior's value (checked by a print: 2.4e-11 per cm at the edge and at the center);
+the lattice's escaping mean energy against analog moves from 0.983 to 0.974 at beta
+0.1 and from 0.944 to 0.930 at 0.3, paths unchanged within 0.3 percent, so the
+lattice's cold bias in an expansion was partly hidden by the error and the cube's
+energy gate of 0.02 now fails at beta 0.1 (the static cube passes, pull +1.7).  Also
+found: a
 reflecting inner Monte Carlo boundary under the general pusher on this shell sent
 photons through the polar boundary with energies above the source's (the known polar
 runaway) and the run stalled; the gate keeps the absorbing boundary.
+
+G4 (2026-12-15, `$TMPDIR/g4`, the tree `$TMPDIR/xrbtree` built from
+`athinput.xrb_count_tau3` with `nout = 4`, 1e6 photons, 48 ranks, the Kompaneets table
+with the free-free survival, `tau` 3, margin and hop redshift at their defaults; the
+snapshot's 464 blocks on 8 levels).  The lattice stands in for 80 percent of the
+scatterings (1.9e8 in 7.3e6 dwells against 1.5e8 left analog, of the analog run's
+7.2e8), with 4.4e6 hops, 2.2e6 advective crossings, 0.56e6 face conversions and 0.1e6
+at flight start, 0.6e6 emergences (48 000 through level jumps), 0.93e6 conversions
+declined by the Kompaneets guards, no budget stops and no clamped probabilities; the
+transport wall time falls from 480 s to 393 s, 1.22 times, against the count's ceiling
+of 5 in scatterings; at `tau` 2 it rises to 556 s (11.3e6 dwells, the cells of depth 2
+to 3 costing more on the lattice than analog).  The time is not in the scatterings the
+lattice removes: a scattering in a cell of depth 10 is a flight of a tenth of a cell,
+one or two steps of the integrator, and the 1.5e8 left are in cells of half-width depth
+0.06 to 2, where a flight crosses whole cells at ten steps each and the face test runs
+at every entry into a diffusion cell; the remaining steps plus the lattice's own events
+(a dwell with its Kompaneets draw, a conversion with its frame transforms) hold the
+time, as the random walk found on the hires count.  A profile of the lattice run is
+the next measurement before G5.  The bands (`band_luminosity.py`, lattice over analog
+with the error from both runs' four-output scatter): total 0.94 +- 0.04, 0.1 to 0.3
+keV 0.86 +- 0.08, 0.3 to 1 keV 0.90 +- 0.05, 1 to 3 keV 0.94 +- 0.05, 3 to 10 keV 1.06
++- 0.28; every band within 2 sigma of the scatter, which is the gate, but the scatter
+is the input file's: with `weights = emission` and the energy drawn flat in log E over
+0.01 to 30 kT, 223 of the analog run's 1.8e6 escapers carry 27 percent of its weight
+(effective samples 150 to 500 per output of 2.5e5), and below a cut at the top 0.01
+percent of weights the lattice is 4 to 11 percent high at 0.1 to 3 keV at 2 to 3 sigma
+of the per-photon errors while the uncut bands are 6 to 16 percent low; the escaper
+counts, which the tail does not touch, put the lattice 4 percent above analog at 0.3 to
+3 keV (0.2 percent errors), the sign and size of the thick shell's extra escapers.
+Whether the lattice's spectrum differs from the analog's by more than the extra
+escapers is not decided at this photon count; the gate's statement is met.  A run of
+both with `weights = equal` was no help: the photons then sit where the emission is,
+the absorbed interior, 0.2 percent escape (7200 of 4e6), and the lattice runs it in 29
+s against the analog's 849 s, 29 times, which says where the lattice pays and that the
+emission-weighted run's photons are born mostly where it does not.
 
 What the survey found.  The walk is nearer covariant than the sketch above assumed.
 The lab time of a dwell, `gam * ct`, and the drift, `gam * beta * ct`, are `u^t ct`
@@ -892,10 +960,10 @@ flat space:
 Build, in this order, each item gated before the next:
 
 - **The cell frame** (item 1).  Under the general pusher `BuildDDMCRates` builds, for
-  every cell including the ghosts, the normal observer's tetrad at the cell centre, the
+  every cell including the ghosts, the normal observer's tetrad at the cell center, the
   lapse, the fluid four-velocity in coordinate components and on the tetrad legs (gamma
   and beta_tet, as `MRWFrame` forms them), the proper volume sqrt(gamma_ij) dx1 dx2 dx3
-  and the proper area of each face from the induced metric at the face centre.  The
+  and the proper area of each face from the induced metric at the face center.  The
   depth along a face pair is the volume over the mean face area, and a face's rate is
   2 A_f / (3 V (chi_c Delta_c + chi_n Delta_n)), the finite-volume form that
   `DDMCFaceFactors` writes by hand for the spherical cell.  The legacy pushers keep
@@ -914,7 +982,7 @@ Build, in this order, each item gated before the next:
   by `FrequencyShiftComoving`; the drift in coordinate units with u^i interpolated
   across the cell, the face reached in coordinates (the flat code's `scale` becomes the
   identity in that form, and the legacy spherical case keeps its orthonormal reading);
-  the divergence slot holds the expansion scalar, a centred difference of sqrt(-g) u^i
+  the divergence slot holds the expansion scalar, a centered difference of sqrt(-g) u^i
   over sqrt(-g); the dwell's moments through `UpdateMomentsMRW` with the frame's
   beta_tet and gamma; the coordinate time of a dwell u^t ct, the budget u^t dtp.
 - **The hooks** (item 4).  `DDMCBeforeFlight` at the top of the per-photon loop in the
@@ -971,14 +1039,14 @@ Compton deck; one-rank bitwise restart.
 
 Append to `ddmc_guide.tex`: the frequency lattice in x with bin widths, the bin-averaged
 Voigt extinction (Smith et al. equations 12 to 14, or quadrature of `XsecVoigt`), the
-spatial leakage per (cell, bin), the frequency leakage k_x between neighbouring bins
+spatial leakage per (cell, bin), the frequency leakage k_x between neighboring bins
 (their equation 11), the core bin at or above twice the core-wing transition, the
 frequency hybrid: a (cell, bin) with tau below threshold is transport, a walker
 leaking into it emerges with its frequency drawn in the bin, a transport photon
 entering a thick (cell, bin) converts by P; the Doppler and temperature rescaling at a
 hop by the sampled-direction transform of D4; what the Fokker-Planck form drops (core
 redistribution, recoil, detailed balance) and where that matters for the hot Jupiter.
-The per-(cell, bin) rate table and its memory (nbin times the grey table).  Gate: user
+The per-(cell, bin) rate table and its memory (nbin times the gray table).  Gate: user
 approval.
 
 Written 2026-10-30 as Section "R0: the resonance line, design note" of the guide, with
@@ -1004,7 +1072,7 @@ together per their matching condition.  Gate: analog agreement converging with b
 resolutions.
 
 Built 2026-10-30 (guide Section "What R1 built"): `src/monte_carlo/ddmc_line.cpp` on
-a `ddmc.cpp` refactored to one membership test (`DDMCIsNode`), bitwise on the grey
+a `ddmc.cpp` refactored to one membership test (`DDMCIsNode`), bitwise on the gray
 runs; keys `line`, `line_temp`, `xmax`, `dx`, `core_width` in `<ddmc>`; the report
 adds the nodes, the frequency hops, emergences and returns.  Departures from R0:
 the frequency interface has the conversion probability sqrt(2 pi) / (2 dx) with the
@@ -1023,7 +1091,7 @@ times cheaper; the resolution scan converging, with the finding that the node ba
 narrows as cells shrink (x_edge ~ tau_cell^1/2) and the cost returns once the band
 ends inside the peak (31000 analog scatterings per photon at 64 cells).  The pulse
 test of Smith et al. section 5 is not run (static runs only).  `mc_lya_lattice`'s
-medium is the cells whose centres lie inside the radius, the rest at 1e-20 of the
+medium is the cells whose centers lie inside the radius, the rest at 1e-20 of the
 density with the deck's floors below it (the default `dfloor`, 3.5e-18 cgs, made the
 empty cells diffusion cells).
 
@@ -1031,7 +1099,7 @@ empty cells diffusion cells).
 
 Build: the hop rescaling.  Tests: an expanding shell against analog; the red and blue
 peak asymmetry, which Smith et al. could not reproduce with a core bin that blocks
-leakage across the line centre, measured against analog so the limitation is known
+leakage across the line center, measured against analog so the limitation is known
 here.  Then `MRWResonanceAcceleration` is removed.  Gate: the asymmetry error recorded
 and judged.
 
@@ -1080,7 +1148,7 @@ weights span fifteen decades and two analog seeds then differ as much as the lat
 agrees with both analog seeds within the two-sample scale with the transmission equal,
 the lattice holding one percent of the cells and 30 percent of the scatterings, at
 1220 CPU seconds against 1552.  The snapshot's base is at the edge of the lattice's
-regime (a cell must be about 7e4 deep at line centre for the core bin at 8000 K);
+regime (a cell must be about 7e4 deep at line center for the core bin at 8000 K);
 a denser base would gain more.  The photoionization coupling was not exercised
 (`nion = 0`).  Deferred: a graded bin width next to the core (the harmonic
 core-to-node rate at a wide `dx` misstates the core residence), the core bin's memory
@@ -1093,7 +1161,7 @@ ranks).
 Why: on the production hot Jupiter deck (stellar Lyman alpha and photoionization,
 equal weights, the analytic 7000 K atmosphere, `~/mc_test/hot_jupiter/combo`) the
 lattice of R3 holds no cell at all: a cell must be thick at $|x| = 3.3$, and the base
-is $7\times10^4$ deep at line centre, 1.3 at the core's edge.  Yet 84 percent of the
+is $7\times10^4$ deep at line center, 1.3 at the core's edge.  Yet 84 percent of the
 run's scatterings are made in cells more than 4000 mean free paths across at the
 photon's frequency, and 68 percent by one photon of a thousand (330\,000
 scatterings, 157 of the 157 wall seconds of the cycle; 96 percent of the photons
@@ -1135,10 +1203,10 @@ against a hybrid walk, frequency only):
   tests cannot see it, their core mean free path being $10^{-6}$ of the medium).
   With $J$ flat across the node, each face's rate is the average over the node of
   the per-frequency rate $2/(3W(k(x)W + k_n(x)W_n))$ (Simpson in $x = x_c\cos\theta$,
-  64 intervals, which resolves the $e^{x^2}$ rise at the edge), the neighbour's
+  64 intervals, which resolves the $e^{x^2}$ rise at the edge), the neighbor's
   node or the boundary form by frequency; the frequency of a hop is drawn in
   proportion to that face's per-frequency rate and then tested against the
-  neighbour's node (hop or emerge at that frequency), the force deposit at a hop
+  neighbor's node (hop or emerge at that frequency), the force deposit at a hop
   uses $k$ at that frequency, an advective crossing draws uniformly in the node,
   and the conversion of a transport photon at a face uses $k$ at its own frequency.
 - The report counts the cells with a partial core edge and their mean edge.
@@ -1173,13 +1241,13 @@ the inner boundary.  The slab of `coreedge` is where every photon crosses the la
 (`$TMPDIR/force_slab`, `mcsrc` and `mclab` outputs, an HDF5 build of `mc_lya_lattice`;
 `scratchpad/force/cmp_slab.py`).  Two things came out of it.  (1) With the source on a
 cell face, as the test's mesh puts it, the lattice moves the source half a cell: a
-converting photon is placed at the cell's centre, so the lattice's source sits at the
-centre of the cell that holds the origin, the escape split goes 0.516/0.484 and the
-source cell's flux is zero; a mesh shifted by half a cell (source at a cell centre)
+converting photon is placed at the cell's center, so the lattice's source sits at the
+center of the cell that holds the origin, the escape split goes 0.516/0.484 and the
+source cell's flux is zero; a mesh shifted by half a cell (source at a cell center)
 removes all of it, and that is the geometry the force comparison uses.  (2) The lattice's
 flux was 8 percent low in the cells beside the source and 1.5 percent low across the
 slab while the analog's was flat to 0.1 percent: the move from the scattering point to
-the centre at a birth conversion was never deposited, and the photons that enter a
+the center at a birth conversion was never deposited, and the photons that enter a
 diffusion cell through a face and convert lose the displacement from that side.
 `DDMCConvert` now deposits that move in the flux (`DDMCHopDeposit` with the move as the
 sign times the half-width) and the flux is conservative to 0.1 percent.  It deposits no
@@ -1195,7 +1263,7 @@ lattice), the lattice's force equal to -dE/dx/3 of its own energy density cell b
 the outermost cell 2.6 sigma high (a boundary-cell effect, as the cube's), the energy
 density 1.00 to 1.07 of the analog's across the slab and 1.12 in the edge cells.  The
 change touches the moments only (no random number is drawn), so the list-based tests
-are unaffected; the grey moment comparisons of D1 (the atmosphere's flux) were not
+are unaffected; the gray moment comparisons of D1 (the atmosphere's flux) were not
 rerun.  The gate is `lya_lattice.py --checks force` (needs an `-hdf5` build): the slab at
 `--tau-force` (1e4) shifted by half a cell, the lattice at 100 000 photons against the
 analog run at 10 000, from the `mclab` and `mcsrc` outputs; the lattice's flux flat

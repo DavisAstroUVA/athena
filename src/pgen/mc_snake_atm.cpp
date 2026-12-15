@@ -31,7 +31,7 @@
 // tgas_cgs multiplies p/rho to give the temperature.  Both are derived here from taumin,
 // taumax and temp and written into the input, so an athinput file specifies the atmosphere the same
 // way it would for mc_isoth and cannot get the conversion wrong.  The code density is
-// normalised to one at the top of the atmosphere, which keeps p/rho at its smallest where
+// normalized to one at the top of the atmosphere, which keeps p/rho at its smallest where
 // the density is lowest.
 //
 // Inputs:
@@ -77,7 +77,7 @@ Real logemin, logemax;
 Real snake_a = 0.0;
 Real snake_k = 0.0;
 // Atmosphere shape, set in InitUserMeshData and used by ProblemGenerator.  l0 is the
-// density scale height; x3top is where the code density is normalised to one.
+// density scale height; x3top is where the code density is normalized to one.
 Real l0 = 1.0;
 Real x3top = 0.0;
 // p/rho held fixed so the atmosphere is isothermal and the GR equation of state stays in

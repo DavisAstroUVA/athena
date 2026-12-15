@@ -280,7 +280,7 @@ void Photon::AllocatePhotons(int nphot) {
   // RemoveOneParticle swaps the last photon down into the freed slot and decrements the
   // count without shrinking the storage, so a slot handed out here has usually held a
   // photon before and still carries its count.  Left alone, a new photon would inherit
-  // it and could be retired by capmove before travelling anywhere.
+  // it and could be retired by capmove before traveling anywhere.
   for (int ip = nold; ip < npar; ++ip) {
     nmvp[ip] = 0;
     strp[ip] = 0.;

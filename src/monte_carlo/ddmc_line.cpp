@@ -13,7 +13,7 @@
 // Fokker-Planck limit of the wings, a diffusion in frequency, d/dx (k_x / 2 dJ/dx) with
 // k_x the extinction at frequency x, which a finite-volume discretization in bins turns
 // into
-// leakage rates between neighbouring bins exactly as the spatial diffusion is turned into
+// leakage rates between neighboring bins exactly as the spatial diffusion is turned into
 // leakage rates between cells.  A node of the lattice is a (cell, bin); the walker dwells
 // at the node's total rate, the six spatial rates of ddmc.cpp formed with the
 // bin-averaged extinction k_ij in place of the Thomson one, and the two frequency rates
@@ -26,7 +26,7 @@
 //
 // The grid is one grid of comoving frequencies for the whole mesh, its bin edges fixed in
 // the Doppler units of the reference temperature line_temp (a core bin of half-width
-// core_width about the line centre, wing bins of width dx out to xmax, and a virtual bin
+// core_width about the line center, wing bins of width dx out to xmax, and a virtual bin
 // beyond each end that is never a node but gives the edge bins their outer rate), so
 // that a spatial hop keeps the walker's energy and only its cell's temperature changes
 // the extinction it sees.  Each cell sees the grid through its own Doppler width: its
@@ -38,7 +38,7 @@
 //
 // F the Dawson integral, x+- the bin's edges in the cell's units.  A bin is a node of a
 // cell when k_ij times the cell's smallest width is at least <ddmc> tau; since k_ij falls
-// away from the line centre, the nodes of a cell are a band of bins about the core,
+// away from the line center, the nodes of a cell are a band of bins about the core,
 // stored as the outermost node bin (ddmc_line_edge), and a cell with any node is a
 // diffusion cell (its core bin is one).
 //
@@ -59,7 +59,7 @@
 // and is otherwise reflected about the edge (DDMCLineEntry); an entry into the core
 // bin, whose kernel redistributes over the core at the next scattering, is always
 // admitted.  In a moving medium the velocity divergence shifts the
-// walker's energy over a dwell as it does on the grey lattice, and a shift across a bin
+// walker's energy over a dwell as it does on the gray lattice, and a shift across a bin
 // edge is a crossing of that frequency face with nothing deposited.
 //
 // Lyman alpha only, with the module's constants and species(0) as the scatterer
@@ -522,7 +522,7 @@ Real MonteCarloBlock::DDMCLineKx(int i3, int i2, int i1, Real x) const {
 //!        its temperature and species(0), its core edge and its outermost node bin on
 //!        each side of the core: the last bin whose extinction times the cell's smallest
 //!        width wmin (cm) reaches <ddmc> tau, the core bin by the extinction at its
-//!        edge; where the core bin is thin at its edge but thick at the line centre the
+//!        edge; where the core bin is thin at its edge but thick at the line center the
 //!        core node is the band |x| < x_c at which the extinction across the cell is
 //!        <ddmc> tau, if that band is at least core_min of the cell's Doppler widths
 //!        wide.  The core entry of ddmc_line_k is the mean over the node.  Returns the
@@ -555,7 +555,7 @@ int MonteCarloBlock::DDMCLineCell(int i3, int i2, int i1, Real wmin) {
   }
   // the extinction at a reference offset x, and the band of nodes about the core, the
   // extinction falling away from it.  A wing bin's extinction varies little across it
-  // and its mean decides; the core bin's falls by exp(-x_c^2) from the centre to its
+  // and its mean decides; the core bin's falls by exp(-x_c^2) from the center to its
   // edge, so the whole core bin is a node only where the cell is thick at the edge, and
   // elsewhere the node is the part of the core at which the cell is thick
   auto kx = [&](Real x) {
@@ -686,7 +686,7 @@ void MonteCarloBlock::DDMCLineEntry(Photon *pphot, int ip, Real e0) {
 //! \brief the walker's leakage rates into the bin below (rate[0]) and above (rate[1]) its
 //!        own, per cm of comoving path, and their sum: the harmonic-mean form of
 //!        Smith et al. (2018) with the bin widths in the cell's own Doppler units.  The
-//!        neighbouring bin need not be a node: the rate into a thin bin is the walker's
+//!        neighboring bin need not be a node: the rate into a thin bin is the walker's
 //!        emergence rate in frequency, which out of the core node is the kinetic one,
 //!        the node's mean extinction over the scatterings of a kinetic visit to a core
 //!        of the node's half-width (the harmonic form would make it depend on the width
@@ -787,8 +787,8 @@ void PhotonPusher::DDMCLineEmerge(Photon *pphot, MCRandom *pran, int ip, int b,
 //!                                         Real kcx, Real kabsn)
 //! \brief the leakage rate of face f of cell (i3,i2,i1) for a photon at reference offset
 //!        x whose extinction in the cell is kcx (scattering plus absorption), per cm,
-//!        without the face's geometric factor: the interior form with the neighbour's
-//!        extinction at x (its Voigt value plus kabsn) where the neighbour's core node
+//!        without the face's geometric factor: the interior form with the neighbor's
+//!        extinction at x (its Voigt value plus kabsn) where the neighbor's core node
 //!        holds x, else the boundary form
 
 Real PhotonPusher::DDMCLineFaceRate(int i3, int i2, int i1, int face, Real x, Real kcx,
@@ -827,7 +827,7 @@ const int kCoreQuad = 64;
 //! \brief the six face rates of a core walker and their sum: the per-frequency rate of
 //!        each face averaged over the cell's core node, over which the photon's
 //!        frequency is uniform (a flat J within a thick core and a scattering that
-//!        redistributes it), the neighbour's node or the boundary form by frequency
+//!        redistributes it), the neighbor's node or the boundary form by frequency
 
 Real PhotonPusher::DDMCLineCoreRates(Photon *pphot, int ip, Real rate[6]) {
   MonteCarloBlock *pmcb = pmy_mcb;
@@ -854,9 +854,9 @@ Real PhotonPusher::DDMCLineCoreRates(Photon *pphot, int ip, Real rate[6]) {
     const int n1 = i1 + ((axis == 0) ? (up ? 1 : -1) : 0);
     const int n2 = i2 + ((axis == 1) ? (up ? 1 : -1) : 0);
     const int n3 = i3 + ((axis == 2) ? (up ? 1 : -1) : 0);
-    // the neighbour's absorption at the walker's energy, once per face
+    // the neighbor's absorption at the walker's energy, once per face
     Real kabsn = 0.;
-    if (kabs > 0.) kabsn = DDMCNeighbourExtinction(pphot, ip, n3, n2, n1) - pmcb->DDMCLineK(n3, n2, n1, pphot->ep[ip]);
+    if (kabs > 0.) kabsn = DDMCNeighborExtinction(pphot, ip, n3, n2, n1) - pmcb->DDMCLineK(n3, n2, n1, pphot->ep[ip]);
     Real sum = 0.;
     for (int q=0; q<=kCoreQuad; ++q)
       sum += sw[q]*sn[q]*DDMCLineFaceRate(i3, i2, i1, f, xc*std::cos(q*dth), kc[q], kabsn);
@@ -889,7 +889,7 @@ Real PhotonPusher::DDMCLineCoreDraw(Photon *pphot, MCRandom *pran, int ip, int f
     const int n2 = i2 + ((axis == 1) ? (up ? 1 : -1) : 0);
     const int n3 = i3 + ((axis == 2) ? (up ? 1 : -1) : 0);
     Real kabsn = 0.;
-    if (kabs > 0.) kabsn = DDMCNeighbourExtinction(pphot, ip, n3, n2, n1) - pmcb->DDMCLineK(n3, n2, n1, pphot->ep[ip]);
+    if (kabs > 0.) kabsn = DDMCNeighborExtinction(pphot, ip, n3, n2, n1) - pmcb->DDMCLineK(n3, n2, n1, pphot->ep[ip]);
     const Real dth = 0.5*PI/kCoreQuad;
     Real w[kCoreQuad+1], cum = 0.;
     for (int q=0; q<=kCoreQuad; ++q) {

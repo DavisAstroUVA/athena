@@ -100,7 +100,7 @@ bool IsMCRelativistic(MCCoordSystem c) {
 //! \brief true when the coordinate system is integrated with GeneralPusher regardless of
 //!        <montecarlo>/general_pusher
 //!
-//! Mirrors the switch in the MonteCarloBlock constructor, which honours the input flag
+//! Mirrors the switch in the MonteCarloBlock constructor, which honors the input flag
 //! only for Cartesian and spherical-polar and picks GeneralPusher unconditionally for
 //! everything else.  Keep the two in step: general_pusher_flag does not select the
 //! pusher, it selects the four-vector storage convention and gates the polarization and

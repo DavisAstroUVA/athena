@@ -4,7 +4,7 @@
 The discrete diffusion lattice against its own exact solution, and against transport.
 
 A uniform Thomson-scattering cube fills the whole mesh, every mesh boundary is an escape
-boundary, and a point source sits at the centre cell.  With the lattice on, every cell is
+boundary, and a point source sits at the center cell.  With the lattice on, every cell is
 a diffusion cell and every mesh face is a boundary face of the lattice, so the run is a
 pure random walk on the lattice: no interface with transport cells is ever crossed, and
 a walker leaving through a mesh face emerges and escapes at once.  The mean escape
@@ -16,7 +16,7 @@ come out of one run:
                            from the report line, or the escapers' path lengths) and its
                            mean number of dwells against the exact solution.  This is
                            the check of the code: the leakage rates, the face draw, the
-                           dwell draw and the bookkeeping, with no modelling error in
+                           dwell draw and the bookkeeping, with no modeling error in
                            the way.  It must agree to the statistics.
 
   lattice against analog   the same cube run with the lattice off.  The difference is the
@@ -125,7 +125,7 @@ heabund  = 0.09
 
 def exact_lattice(nx, chid):
     """mean escape path (mean free paths) and mean number of dwells of a walker starting
-    at the centre cell of an nx^3 lattice of cells of depth chid, with the code's rates"""
+    at the center cell of an nx^3 lattice of cells of depth chid, with the code's rates"""
     k_int = 2./(3.*(chid + chid))          # per cell width; Delta = 1
     k_bdy = 2./(3.*(chid + 2.*LAMBDA))
     n = nx**3
@@ -154,7 +154,7 @@ def exact_lattice(nx, chid):
     A = sp.csr_matrix((vals, (rows, cols)), shape=(n, n))
     t = spl.spsolve(A, np.ones(n))          # mean path in cell widths
     ndwell = spl.spsolve(A, A.diagonal())   # mean number of dwells
-    c0 = idx(nx//2, nx//2, nx//2)           # the origin is the centre of cell nx/2
+    c0 = idx(nx//2, nx//2, nx//2)           # the origin is the center of cell nx/2
     return t[c0]*chid, ndwell[c0]
 
 

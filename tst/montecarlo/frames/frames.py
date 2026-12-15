@@ -15,14 +15,14 @@ comoving moments went unnoticed precisely because no test compared the two.
 
   pushers   In flat spacetime the general pusher, geodesic integration and ConstructTetrad
             must reproduce the legacy cartesian answer exactly, boosted or not.  Any
-            disagreement is a bug in the general-pusher machinery, not a modelling
+            disagreement is a bug in the general-pusher machinery, not a modeling
             difference.  This is the same claim tst/montecarlo/minkowski makes, checked
             here directly against the cartesian run rather than against a blackbody.
 
   traceless The stress tensor of a gas of null particles is traceless, so in any
             orthonormal basis Er must equal P11+P22+P33.  This is the check with real
             teeth in curved spacetime: the tetrad is orthonormal with respect to the
-            metric at the zone centre while k is null at the photon, so normalising the
+            metric at the zone center while k is null at the photon, so normalizing the
             direction by the time component rather than by the spatial magnitude breaks
             it by the cell-scale variation of the metric -- 3e-2 for the angular
             resolution the shell problem uses.
@@ -58,7 +58,7 @@ comoving moments went unnoticed precisely because no test compared the two.
             Metric and InverseMetric that consistently described some other spacetime would
             pass.  The flat check above is what rules that out, at zero amplitude.
 
-  A caution about traceless.  PhotonFrames normalises the direction by its spatial
+  A caution about traceless.  PhotonFrames normalizes the direction by its spatial
   magnitude, so |n| = 1 by construction and P11+P22+P33 = sum(w) = Er identically, whatever
   the metric or tetrad.  The residual near 1e-6 is tab-writer output precision.  It is a
   useful guard on the accumulator arithmetic but it does not validate any geometry -- both
@@ -74,9 +74,9 @@ comoving moments went unnoticed precisely because no test compared the two.
             sum L p L p == L (sum p p) L, exactly, because the transform is the same matrix
             for every photon in the zone.  Checked in flat spacetime, where it is an
             identity.  It is deliberately not checked in curved spacetime: there the
-            accumulated path renormalises each photon direction to unit in the comoving
+            accumulated path renormalizes each photon direction to unit in the comoving
             frame, which the tensor transform cannot replicate, and the two differ by the
-            cell-centring error.  That difference is a useful diagnostic but not a bound.
+            cell-centering error.  That difference is a useful diagnostic but not a bound.
 
 Deliberately uses tab output rather than hdf5 so it runs without an HDF5 build.
 
@@ -110,7 +110,7 @@ SNAKE_A = SNAKE_BETA / SNAKE_K
 def write_athinput(path, kind, vel, nphot, iseed, accumulate_comoving=False,
                    snake_amp=None, traj_steps=0, stepsize=None, geodesic=False):
     """kind is 'cart' (legacy pusher), 'mink' (general pusher, GR machinery), 'sphr'
-    (legacy pusher in spherical-polar, where the direction is rotated into the zone-centre
+    (legacy pusher in spherical-polar, where the direction is rotated into the zone-center
     orthonormal basis before it is accumulated) or 'snake' (general pusher on a flat but
     sheared metric with g_xy != 0).
 
@@ -135,7 +135,7 @@ def write_athinput(path, kind, vel, nphot, iseed, accumulate_comoving=False,
     o += ["<time>", "cfl_number = 0.3", "nlim = 1", "tlim = 1.0", "", "<mesh>"]
     if kind == "sphr":
         # A shell rather than a box.  The angular cells are deliberately coarse, since
-        # that is where the rotation into the zone-centre basis actually does something.
+        # that is where the rotation into the zone-center basis actually does something.
         o += ["nx1 = 8", "x1min = 1.0e10", "x1max = 2.0e10",
               "ix1_bc = outflow", "ox1_bc = outflow",
               "ix1_mc_bc = escape", "ox1_mc_bc = escape", "",
@@ -213,8 +213,8 @@ def read_moments(rundir, tag):
 # tgas and rho ahead of it while mccom and mccoord do not.
 NMOMENT = 13
 # The tab writer emits limited digits, so exact identities land near 1e-6 rather than at
-# round-off.  The redshift check additionally carries the cell-centring difference between
-# the zone-centred tetrad and the photon-position coordinate accumulation.
+# round-off.  The redshift check additionally carries the cell-centering difference between
+# the zone-centered tetrad and the photon-position coordinate accumulation.
 TRACE_TOL = 1.0e-4
 REDSHIFT_TOL = 1.0e-4
 # snake(a=0) and mink are the same spacetime reached through different Coordinates classes

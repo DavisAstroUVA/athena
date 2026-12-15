@@ -12,7 +12,7 @@
 //! completely different: GeneralPusher geodesic integration, ConstructTetrad, the GR
 //! branches of TransformToComoving/TransformToCoordinate, and the general-pusher branches
 //! of UpdateMoments.  Any deviation from the cartesian answer is a bug in that machinery
-//! rather than a modelling difference.
+//! rather than a modeling difference.
 //!
 //! Units.  Minkowski has no mass scale, so nothing forces geometrized units: the
 //! coordinates are centimetres (l_cgs = 1) and the metric is dimensionless either way.

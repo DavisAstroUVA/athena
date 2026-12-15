@@ -631,7 +631,7 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
   // Advection: the fluid element moves beta gamma c t_c in the lab over comoving time t_c,
   // and the domain plus that displacement has to stay inside the cell.  A fraction f of
   // the nearest-face distance goes to advection, set so that the expected diffusion time
-  // across that distance, d^2 chi / 2, carries the centre just that far; small for a
+  // across that distance, d^2 chi / 2, carries the center just that far; small for a
   // slow flow, and the step declines when advection would cross the cell before the
   // walk could leave even a small domain.
   Real f = 0.;
@@ -783,7 +783,7 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
     const Real xf = pmy_mc->kgreens->Quantile(xi, y, lam, pran->uniform());
     surv = pmy_mc->kgreens->Survival(xi, y, lam);
     if (pmcb->absorption_opac != ABSFF && pphot->acp[ip] > 0.)
-      surv *= std::exp(-pphot->acp[ip]*ct); // grey absorption that is not free-free
+      surv *= std::exp(-pphot->acp[ip]*ct); // gray absorption that is not free-free
     pphot->ep[ip] = xf*kT;
     pmcb->nmrw_scat += nsig*ct;
   } else {

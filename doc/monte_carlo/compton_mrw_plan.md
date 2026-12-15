@@ -32,10 +32,10 @@ bin's survival is 0.06 to 0.13 percent above the table at 10 to 14 sigma, the sa
 early-escape correlation seen in energy.
 
 **Phase B done the same day.**  `mc_sphere_isoth` now lays the sphere over any grid (cells
-in by their centres, a density floor outside, the escape surface still at `radius`), gives
+in by their centers, a density floor outside, the escape surface still at `radius`), gives
 the point source to the block holding the origin, and emits free-free photons through the
 standard per-cell emission array; `inputs/mc/athinput.sphere_compton_grid` is 32^3 cells
-in eight blocks with the grid offset half a cell so the origin is a cell centre.  Same
+in eight blocks with the grid offset half a cell so the origin is a cell center.  Same
 comparison at tau 15, x0 1 (`--template`): separation 0.003 to 0.012 in the gated bins,
 early bin 0.024, escape-path CDF 0.101 0.245 0.490 0.739 0.893, spectrum 0.0105.  The
 cells inside hold 0.994 of the sphere's volume and their staircase surface lets photons
@@ -205,7 +205,7 @@ its weight, and its Thomson path tau_path = n_e sigma_T times the geometric path
    the early-escape correlation (Section 5 of the kompaneets handoff) gives 2 to 3
    percent at tau = 15 and 1 percent at tau = 40.
 2. **Escape-time test.**  The CDF of tau_path against the diffusion first-passage
-   distribution for a point source at the centre, both the absorbing-boundary series of
+   distribution for a point source at the center, both the absorbing-boundary series of
    Min et al. (eq. 7) and the finite-tau mixed-boundary series the old code used
    (`prob_esc_time`, roots of tan lambda = lambda/(1 - 1.5 tau)).  The second is the
    right one for a sphere radiating into vacuum and is what the escaping spectrum needs;
@@ -220,7 +220,7 @@ tau = 15, 40, 100; the same with free-free absorption at lambda set by the densi
 lambda of order 1e-2 to 1e-1, inside the table's range).  Validity caps from the
 kompaneets note: theta <= 0.03, x_f theta <= 0.05, theta lambda a(x) << 1.
 
-A monoenergetic point source at the centre (`x0`, `srcdist = false`) is the right source
+A monoenergetic point source at the center (`x0`, `srcdist = false`) is the right source
 for 1 and 2; the free-free-emitting sphere (`emission = freefree`, uniform in volume) is
 the production-like case and is kept as a spectrum-only check.
 
@@ -258,7 +258,7 @@ comes from `kompaneets_greens` (Section 5).
 The separation test passes at the direct MC's level in every case; the spectrum test
 agrees to a few percent with the finite-tau escape-time series; the escape-time CDF
 matches that series at the 0.1 to 0.9 quantiles to within the quoted 0.005.  Any failure
-localises: separation failing with escape time passing points at the scattering kernel;
+localizes: separation failing with escape time passing points at the scattering kernel;
 the reverse points at the escape surface or the time bookkeeping.
 
 ## 4. Phase B: the sphere over many cells
@@ -267,9 +267,9 @@ Goal: the same physics on a grid where the sphere spans many cells, so that MRW 
 cell by cell has something to be tested on, and so that the test exercises cell
 crossings in the analog transport too.
 
-- Density is `rho` for cell centres inside `radius` and zero outside (the cells outside
+- Density is `rho` for cell centers inside `radius` and zero outside (the cells outside
   only exist to hold the grid; the escape surface stays at `radius` so no photon is
-  transported through vacuum).  A partially covered cell is in or out by its centre;
+  transported through vacuum).  A partially covered cell is in or out by its center;
   the sphere's effective tau is then slightly off, and the run reports the volume-weighted
   tau actually laid down so the Python can use it.  Alternatively, in spherical polar
   coordinates the sphere surface is a cell face and the problem is exact; both charts
@@ -330,7 +330,7 @@ throughout, same `parse_args`/`main` layout as `plot_spectrum.py`.
 
 The textbook step draws the first-passage time to a sphere of fixed radius R_0.  That is
 the right step only when the medium is at rest on the grid.  With `boosts` the fluid
-flows through the cell, the comoving sphere's centre advects by beta c Delta t in the
+flows through the cell, the comoving sphere's center advects by beta c Delta t in the
 lab frame, and for a fast enough flow the sphere reaches a cell face by advection before
 the photon reaches the sphere's surface by diffusion.  In a dynamic run the photon also
 has a time budget `dtp`, the remainder of the cycle, which a first-passage draw ignores
@@ -339,11 +339,11 @@ spacetime whose comoving frame is defined at an instant.  All three want the sam
 choose the time first, then ask where the photon is.  The legacy `time_acc`, the radius
 tables and `rad_dist` in the old Python were the start of this and never finished.
 
-The fixed-time step for a point source at the centre of a sphere of radius R_0 in a
+The fixed-time step for a point source at the center of a sphere of radius R_0 in a
 medium of extinction chi (comoving), D = 1/(3 chi):
 
 1. Pick the comoving time budget Delta t, the smallest of: the advection limit (the
-   sphere plus its advected centre must stay inside the cell, Section 6.3), the
+   sphere plus its advected center must stay inside the cell, Section 6.3), the
    diffusion limit (Delta t such that the survival P(Delta t) of Min et al. eq. 7 is a
    set fraction, which keeps the step from degenerating into many tiny jumps when the
    budget is long), and `dtp`.
@@ -407,7 +407,7 @@ new is the geometry:
 - **Advection.**  Over comoving time Delta t the lab time is gamma Delta t and the fluid
   element moves beta c gamma Delta t.  The lab-frame constraint is that the sphere, of
   comoving radius R_0 (contracted by 1/gamma along beta, which for the velocities of a
-  disk is ignored and noted), plus the advected centre stays inside the cell: for each
+  disk is ignored and noted), plus the advected center stays inside the cell: for each
   face, the distance along the face normal must exceed R_0 plus the advection toward it.
   Solved by choosing Delta t so that the advection uses at most a set fraction of the
   nearest-face distance and R_0 is what remains; when the resulting tau_0 falls below
@@ -472,7 +472,7 @@ y = theta tau_path with theta from the cell temperature.  x_f from the quantile 
 (lambda, y, x_i) by the algorithm in `KGREENS_TABLE_FORMAT.md` Section 4, S from abar by
 its Section 4.3; weight times S, with the ordinary `minweight` roulette after.  lambda
 per cell from the same `ff_cell` prefactor the opacity uses.  Where `absorption` is not
-free-free the lambda = 0 slice is used with the grey factor exp(-acp c t_e).  Coherent
+free-free the lambda = 0 slice is used with the gray factor exp(-acp c t_e).  Coherent
 scattering: energy unchanged, survival exp(-acp c t_e).
 
 `<montecarlo> kgreens_file` names a flat little-endian binary written by
@@ -481,7 +481,7 @@ scattering: energy unchanged, survival exp(-acp c t_e).
 read with `std::ifstream`, so no HDF5 dependency (decided).  The reader checks the magic
 and sizes and refuses the run otherwise; rank 0 prints the table's ranges once.  Port
 check: the four `(xi, y, lam, r)` cases of the format document's Section 7 plus a
-dead-cell neighbour against the Python `Sampler`, to float32 round-off, in
+dead-cell neighbor against the Python `Sampler`, to float32 round-off, in
 `tst/montecarlo/sphere_compton/`.
 
 ### 6.6 What goes
@@ -526,7 +526,7 @@ times thicker than the threshold.  Two remedies, in the order they should be tri
 2. **Superseded by `compton_ddmc_plan.md`** (2026-10-06): discrete diffusion Monte
    Carlo walks cell to cell with each cell's own properties and needs neither a
    similarity test nor a cell-crossing approximation; the region step below is kept as
-   the record of the idea.  **A region of similar neighbouring cells** is what buys
+   the record of the idea.  **A region of similar neighboring cells** is what buys
    efficiency where cells are thinner than the threshold but a block of them is thick.
    It needs a similarity test (extinction within a factor, temperature within a few
    percent, velocity difference small against the Doppler scale that matters), the step

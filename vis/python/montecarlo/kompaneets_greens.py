@@ -18,12 +18,12 @@ U = e^{2s}/4 - 2 e^s + 9/4, whose spectrum (discrete 0 and 2, continuum from
 
 Three evaluators:
   short_time_kernel   analytic heat-kernel approximation, used for y < y_s(xi)
-  Propagator          Scharfetter-Gummel / Chang-Cooper discretisation in s,
+  Propagator          Scharfetter-Gummel / Chang-Cooper discretization in s,
                       TR-BDF2 in y; seeded with the short-time kernel at y_s
   becker_greens       Becker's exact integral via mpmath (slow, validation only)
 
-Normalisation throughout: integral of P ds = 1 at y = 0, i.e. the returned
-densities are per photon.  In terms of the old code's n(xf) (normalised to
+Normalization throughout: integral of P ds = 1 at y = 0, i.e. the returned
+densities are per photon.  In terms of the old code's n(xf) (normalized to
 int xf^2 n dxf = xi^2):  n = xi^2 P / xf^3.
 
 Absorption: the sink lam*a(x) (default a = freefree_shape, lam from
@@ -57,7 +57,7 @@ def lnw(s):
 
 
 def morse_u(s):
-    """Morse potential U = V'^2/4 - V''/2 of the symmetrised problem"""
+    """Morse potential U = V'^2/4 - V''/2 of the symmetrized problem"""
     x = np.exp(s)
     return 0.25*x*x - 2.*x + 2.25
 
@@ -73,7 +73,7 @@ def _line_mean_exp(s0, ds, k):
 def freefree_shape(x):
     """
     Free-free absorption vs x = h nu/kT (Gaunt factor 1, stimulated emission
-    included), normalised to 1 at x = 1.  Same as compton_greens.freefree.
+    included), normalized to 1 at x = 1.  Same as compton_greens.freefree.
     """
     return -np.expm1(-x)/x**3/(1.-np.exp(-1.))
 
@@ -81,7 +81,7 @@ def freefree_shape(x):
 def lam_freefree(rho, temp, heabund=0.09):
     """
     Absorption parameter Lam = kappa_ff(x=1)/(kappa_es theta) for a fully
-    ionised H/He plasma, so that the sink in the Kompaneets equation per
+    ionized H/He plasma, so that the sink in the Kompaneets equation per
     unit y is Lam*freefree_shape(x).  Uses the constants of
     compton_greens.freefreecgs.  rho in g/cm^3, temp in K.
     """
@@ -183,7 +183,7 @@ def make_grid(xmin=1.e-9, xmax=150., hmax=0.01, hdrift=0.05, coef=YS_COEF,
               nres=8., sink=None, lam=0., xres_min=1.e-4):
     """
     Non-uniform grid in s = ln x.  Spacing is hmax at small x; at large x it
-    is limited by hdrift/x, since the discretisation error is set by
+    is limited by hdrift/x, since the discretization error is set by
     h*|V'| ~ h*x (second order), and by the requirement that the short-time
     kernel used as the seed at y_s(x) (width sqrt(2 y_s)) spans ~nres points.
     With a sink, y_s shrinks where absorption is strong; that resolution is
@@ -212,7 +212,7 @@ class Propagator:
     the scheme positive and makes the Wien spectrum an exact discrete
     equilibrium.  Time integration is TR-BDF2 (second order, L-stable) on P
     itself, so all quantities stay O(1); an eigendecomposition of the
-    symmetrised operator would need variables scaled by w^-1/2, which span
+    symmetrized operator would need variables scaled by w^-1/2, which span
     ~60 decades and amplify round-off.
     """
 
@@ -584,7 +584,7 @@ class Sampler:
 
 def becker_greens(x, x0, y, dps=30, tol=1.e-16):
     """
-    Exact Green's function (Becker 2003, eq. 33), normalised so that
+    Exact Green's function (Becker 2003, eq. 33), normalized so that
     int x^2 f dx = 1, returned per unit ln x: P = x^3 f.
 
     Uses the closed-form weight u sinh(pi u)/((1+4u^2)(9+4u^2)) and the

@@ -16,7 +16,7 @@ photons destroyed under the general pusher, none under the legacy pusher, on the
 1. **The polar boundary is a stub.** `Polar()` in `src/monte_carlo/mcbvals.cpp` prints a
    warning and sets the photon `DESTROYED`. Any general-pusher photon whose theta
    integration crosses zero is lost. About seventy percent of the destroyed photons die
-   here. The photons that reach the axis are travelling near `mu = +-1`, so the loss is a
+   here. The photons that reach the axis are traveling near `mu = +-1`, so the loss is a
    bias against face-on directions.
 
 2. **The integrator runs away close to the axis.** The spherical connection carries

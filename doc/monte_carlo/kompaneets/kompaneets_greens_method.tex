@@ -81,7 +81,7 @@ The ingredients are:
   and $S$ interpolated (Sections~\ref{sec:tables}--\ref{sec:sampling}).
 \end{enumerate}
 
-Section~\ref{sec:validation} summarises the tests, and
+Section~\ref{sec:validation} summarizes the tests, and
 Section~\ref{sec:limits} the range of validity. Section~\ref{sec:old} records
 the problems with the previous implementation (\texttt{compton\_greens.py})
 that motivated this work.
@@ -128,9 +128,9 @@ $x>3$. The equilibrium is
   P_W(s) = \tfrac12 e^{-V(s)} = \tfrac12 x^3e^{-x},
   \qquad \int P_W\,\dd s = 1,
 \end{equation}
-the Wien spectrum per unit $\ln x$. We normalise the Green's function per
+the Wien spectrum per unit $\ln x$. We normalize the Green's function per
 photon, $P(s,0)=\delta(s-s_i)$ with $s_i=\ln x_i$. The occupation number in
-the normalisation of the old code ($\int x_f^2 n\,\dd x_f = x_i^2$) is
+the normalization of the old code ($\int x_f^2 n\,\dd x_f = x_i^2$) is
 $n = x_i^2 P/x_f^3$.
 
 \subsection{Morse potential and spectrum}
@@ -191,7 +191,7 @@ with Gaunt factor 1 and stimulated emission,
   a(x) = \frac{1-e^{-x}}{x^3\,(1-e^{-1})} \;\approx\; \frac{1}{(1-e^{-1})\,x^2}
   \quad (x\ll1).
 \end{equation}
-With absorption, $P_\Lambda$ is no longer normalised. Its integral is the
+With absorption, $P_\Lambda$ is no longer normalized. Its integral is the
 survival fraction
 \begin{equation}
   S(y) = \int P_\Lambda(s,y)\,\dd s .
@@ -211,7 +211,7 @@ where $\mathcal K$ is the Kompaneets operator. The spatial operator does not
 depend on $x$ (Thomson opacity), and $\mathcal K-\Lambda a$ does not depend
 on $\mathbf r$. The boundary conditions are also independent of $x$. So
 $N=R(\mathbf r,t)\,P_\Lambda(x,y(t))$, and the joint distribution of escape
-time $t$ and escape energy factorises:
+time $t$ and escape energy factorizes:
 \begin{equation}
   \frac{\dd^2 N_{\rm esc}}{\dd t\,\dd\ln x_f} = p_{\rm esc}(t)\;
   P_\Lambda\!\left(\ln x_f,\,y(t)\,\middle|\,\ln x_i\right),
@@ -226,7 +226,7 @@ MRW step therefore:
 \item multiplies the packet weight by $S(y)$.
 \end{enumerate}
 
-The factorisation requires:
+The factorization requires:
 \begin{enumerate}
 \item $\kappa_{\rm abs}\ll\kappa_{\rm es}$, i.e.\ $\theta\Lambda a(x)\ll1$
   at the relevant energies. Otherwise the spatial mean free path depends on
@@ -252,7 +252,7 @@ For small $y$ the heat kernel of \eqref{eq:schrodinger} has the expansion
 $K_\psi = (4\pi y)^{-1/2}e^{-\Delta^2/4y}\,[1 - y\bar U + O(y^2)]$, where
 $\Delta=s-s_i$ and $\bar U$ is the mean of $U$ along the straight line from
 $s_i$ to $s$ \citep[e.g.][]{vassilevich2003}. Exponentiating the correction
-and undoing the symmetrisation gives
+and undoing the symmetrization gives
 \begin{equation}\label{eq:kernel}
   P_k(s,y\,|\,s_i) = \frac{1}{\sqrt{4\pi y}}
   \exp\!\left[-\frac{(s-s_i)^2}{4y}
@@ -288,7 +288,7 @@ $\sim\epsilon_k$ and the absorption optical depth across the kernel step to
 immediately. Moving $y_s$ by a factor of 4 changes the results by less than
 $10^{-4}$.
 
-\subsection{Spatial discretisation}
+\subsection{Spatial discretization}
 
 Nodes $s_j$ span $x\in[10^{-9},150]$, far enough that the zero-flux
 boundaries do not affect any tabulated quantity. With spacings
@@ -348,7 +348,7 @@ stages.
 
 \paragraph{Why not an eigendecomposition?} Because $A$ is similar to a
 symmetric tridiagonal matrix, $e^{yA}$ could in principle be applied exactly
-through its eigenvectors. In practice, the symmetrising variables
+through its eigenvectors. In practice, the symmetrizing variables
 $P/\sqrt{w}$ span some 60 decades over the grid. Round-off in the
 eigenvectors is then amplified to errors of $\sim10^{-3}$ for large $x_i$.
 Time-stepping $P$ directly keeps every quantity $O(1)$.
@@ -415,7 +415,7 @@ tails.
 \includegraphics[width=\textwidth]{fig_greens.pdf}
 \caption{Left: Green's functions per unit $\ln x_f$ for $x_i=1$, with
 Becker's exact solution (circles) and the Wien limit. Right: $x_i=0.03$ with
-free-free absorption $\Lambda=2\times10^{-3}$ (solid, labelled with the
+free-free absorption $\Lambda=2\times10^{-3}$ (solid, labeled with the
 survival $S$) and without (dashed). Absorption removes the low-energy side
 first.}
 \label{fig:greens}
@@ -425,7 +425,7 @@ first.}
 
 \texttt{mc\_sphere\_check.py} simulates the physical problem directly:
 \begin{itemize}
-\item photons start at the centre of a uniform sphere of Thomson radius
+\item photons start at the center of a uniform sphere of Thomson radius
   $\tau$;
 \item each scattering is exact Compton scattering on a relativistic
   Maxwell--J\"uttner electron, done in the electron rest frame with the
@@ -463,7 +463,7 @@ times $\tau$. Their spectra differ by 2--3\% in CDF and about 2\% in mean
 energy at $\tau=15$, falling to about 1\% (the MC noise level) at $\tau=40$.
 These photons escape nearly straight out: they had fewer scatterings than
 their path length implies, so energy and escape time are correlated. This is
-a limitation of the MRW factorisation, not of the Green's function
+a limitation of the MRW factorization, not of the Green's function
 (Section~\ref{sec:limits}).
 
 The diffusion escape-time distribution used by the existing MRW code,
@@ -684,12 +684,12 @@ At 200 random off-grid $(\Lambda,y,x_i)$ with $S>10^{-6}$
 \texttt{compton\_greens.py} evaluated \eqref{eq:becker} by quadrature
 (\texttt{greens\_function\_slow}) for $y\ge0.5$. For $y<0.5$ it used an
 asymptotic approximation (\texttt{greens\_function\_fast}). It then
-renormalised each result numerically and tabulated $\ln n$ on a fixed grid
+renormalized each result numerically and tabulated $\ln n$ on a fixed grid
 in $x_f$. The problems found were:
 \begin{itemize}
 \item \textbf{The fast approximation does not conserve photon number.}
   $\int x_f^2n\,\dd x_f/x_i^2$ was 0.82 at $(x_i,y)=(1,0.1)$ and 0.41 at
-  $(1,0.4)$. Even after renormalisation, its CDF differs from the exact
+  $(1,0.4)$. Even after renormalization, its CDF differs from the exact
   result by 1.3\% and 8\% at $x_i=1$, $y=0.1$ and 0.4, and by 26--32\% at
   $x_i=20$.
 \item \textbf{The quadrature is truncated.} It stops at $u=\sqrt{10^3}$, which

@@ -736,7 +736,7 @@ Real OpacityTable::FreeFree(Real temp, Real rho, Real energy) const {
 // Gauss-Legendre in ln nu for both the numerator and the denominator, so the ratio is
 // exact for an opacity constant across the group and good to 1e-7 for a power law over
 // the groups' factor of 1.33.  Where B_nu underflows across the whole group (deep in the
-// Wien tail) the value at the geometric centre is returned; nothing is emitted there.
+// Wien tail) the value at the geometric center is returned; nothing is emitted there.
 
 Real OpacityTable::FreeFreeGroupMean(Real elo, Real ehi, Real temp, Real rho) const {
   const Real la = std::log(elo), lb = std::log(ehi);

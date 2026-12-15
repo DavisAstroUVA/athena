@@ -369,13 +369,13 @@ public:
   bool bias_mixed_;
   Real weight_ref_bias_;
   // Weight window (weights = biased): at each interaction a sample heavier than wwin_top
-  // times the cell's window centre is split into up to wwin_max_split copies, one lighter
-  // than wwin_bottom times it survives roulette at the centre or is absorbed.  The centre
+  // times the cell's window center is split into up to wwin_max_split copies, one lighter
+  // than wwin_bottom times it survives roulette at the center or is absorbed.  The center
   // is the weight the biased emission gives that cell at that energy.  0 disables a side.
   Real wwin_top, wwin_bottom;
   int wwin_max_split;
-  bool wwin_energy; // take the centre from the escape table at the sample's energy group
-  bool wwin_interp; // interpolate the table between cell centres to the sample's position
+  bool wwin_energy; // take the center from the escape table at the sample's energy group
+  bool wwin_interp; // interpolate the table between cell centers to the sample's position
   WeightScheme *weight_scheme; // sample allocation and weighting, per emission type
   bool *initialize_comoving; // Transform from comoving frame for emission
   enum AbsorptionMethodFlag *absorption_method; // absorption method for each emission type
@@ -400,7 +400,7 @@ public:
   // absorbed before it has scattered enough for the diffusion closure to hold (0: off)
   Real ddmc_albedo_min;
   // the cells within this many cells of an escape mesh boundary are transport cells: a
-  // photon that scatters near such a face would otherwise be moved to the cell's centre
+  // photon that scatters near such a face would otherwise be moved to the cell's center
   // at its conversion and dwell at the diffusion rate, an excess path on which it is
   // absorbed before it escapes
   int ddmc_margin;
@@ -414,7 +414,7 @@ public:
   bool ddmc_report;
   // The frequency lattice of a resonance line (ddmc_line.cpp): one grid of comoving
   // frequencies for the whole mesh, its bin edges in the Doppler units of
-  // ddmc_line_temp: a core bin of half-width ddmc_line_core about the line centre and
+  // ddmc_line_temp: a core bin of half-width ddmc_line_core about the line center and
   // ddmc_line_nwing wing bins of width ddmc_line_dx on each side out to ddmc_line_xmax,
   // 2 nwing + 1 bins in all, plus a virtual bin of the same width beyond each end that
   // is never a node but gives the edge bins their outer leakage rate.  Bins are
@@ -765,10 +765,10 @@ public:
   // Slots 0..10 are the rates, widths and divergence of the comment of BuildDDMCRates.
   // Under the general pusher the table holds the cell's geometry and frame as well, over
   // the ghosts too (DDMC_NRATE slots; the legacy pushers allocate DDMC_NRATE_LEGACY):
-  // 11..14 the fluid's coordinate four-velocity at the cell's centre and 15 sqrt(-g)
+  // 11..14 the fluid's coordinate four-velocity at the cell's center and 15 sqrt(-g)
   // there (in general relativity only), 16..21 the face factors (the face's proper area
   // times the cell's depth along its axis over the cell's proper volume), 22 the fluid's
-  // Lorentz factor against the normal observer at the centre, 23..25 its velocity on
+  // Lorentz factor against the normal observer at the center, 23..25 its velocity on
   // that observer's tetrad basis, and 26..28 the cell's depth along each axis in the
   // fluid's frame, which the leakage rates and the face conversion take (slots 7..9
   // hold the normal observer's depth, which the hop deposit takes with the coordinate
@@ -828,13 +828,13 @@ public:
   //! the four-acceleration of the walk's frame in every cell of the table, from the
   //! covariant four-velocities the table holds and the metric's derivatives
   void DDMCBuildAcceleration();
-  //! widths of a cell along its coordinate directions at its centre, code length
+  //! widths of a cell along its coordinate directions at its center, code length
   void DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const;
   void DDMCFaceFactors(int i3, int i2, int i1, Real g[6]) const;
   //! the general pusher's cell geometry and frame from the metric: the proper depth
   //! along each axis (proper volume over the mean proper area of the two faces, code
   //! length), the six face factors, the fluid's four-velocity in coordinate components
-  //! and its Lorentz factor and velocity on the normal observer's tetrad at the centre
+  //! and its Lorentz factor and velocity on the normal observer's tetrad at the center
   void DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real WF[3], Real G[6],
                         Real ucon[4],
                         Real &gam_tet, Real beta_tet[3]) const;
@@ -842,6 +842,13 @@ public:
   //! there, for the moments; false, and nothing written, when the medium is at rest
   bool DDMCCellTetradVelocity(int i3, int i2, int i1, Real beta[3], Real &gam) const;
   bool DDMCPoleFace(int i2, int side) const;
+  //! whether cell (i3,i2,i1) of the table holds fluid: an active cell or a ghost across
+  //! a same-level block face; false beyond the table
+  bool DDMCRealCell(int i3, int i2, int i1) const;
+  //! the two cells a difference along axis is taken over at (i3,i2,i1) and the distance
+  //! between their centers, one-sided where a neighbor holds no fluid
+  bool DDMCDifferenceCells(int i3, int i2, int i1, int axis, int &lo3, int &lo2, int &lo1,
+                           int &hi3, int &hi2, int &hi1, Real &dx) const;
   //! whether cell (i3,i2,i1), a ghost included, lies within <ddmc> margin cells of a
   //! mesh boundary through which photons leave
   bool DDMCMarginCell(int i3, int i2, int i1) const;
@@ -972,8 +979,9 @@ public:
   // Flat spacetime only: (gamma, gamma*beta^i) in the orthonormal frame, so consumers
   // divide by vel(...,0) to get beta^i. Unallocated in GR.
   AthenaArray<Real> vel;
-  // General relativity only: the primitive (relative) three-velocity uu^i of the frame
-  // the comoving tetrad is built on.
+  // General relativity only: the coordinate spatial four-velocity u^i, at the cell's
+  // center, of the frame the comoving tetrad is built on (FluidFourVelocity completes
+  // it with u^t at the point of use).
   AthenaArray<Real> uprim;
   AthenaArray<Real> bcc;
   AthenaArray<Real> boost_cmv;

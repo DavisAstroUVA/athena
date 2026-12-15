@@ -168,7 +168,7 @@ void Mesh::InitUserMeshData(ParameterInput *pin) {
 //! - pin: parameters
 //! Outputs: (none)
 //! Notes:
-//! - the primitives and the cell-centred field come from the athdf snapshot named by
+//! - the primitives and the cell-centered field come from the athdf snapshot named by
 //!   <problem>/input_filename, or by <montecarlo>/grid_from_file when the grid was built
 //!   from that snapshot.  MCReadSnapshotBlock locates the variables by name, so the
 //!   layout does not have to be described here.
@@ -448,7 +448,7 @@ void FillEscapeLocal(MonteCarloBlock *pmcb) {
 
 // Escape probabilities from the file escape_table.py wrote: one variable per energy
 // band on the snapshot's block structure, plus the band edges.  Each escape-table group
-// takes the band holding its centre, clamped at the ends.  The file's block order is the
+// takes the band holding its center, clamped at the ends.  The file's block order is the
 // snapshot's, so the grid file's index map applies.
 void ReadEscapeFile(MonteCarloBlock *pmcb) {
 #ifdef HDF5OUTPUT
@@ -497,7 +497,7 @@ void ReadEscapeFile(MonteCarloBlock *pmcb) {
   HDF5ReadRealArray(escape_file.c_str(), "pesc", 5, start_file, count_file, 4,
                     start_mem, count_mem, pesc);
 
-  // group -> band by the group's centre energy
+  // group -> band by the group's center energy
   std::vector<int> band(ng);
   for (int l=0; l<ng; ++l) {
     const Real ec = std::exp(0.5*(pmc->escape_lne(l) + pmc->escape_lne(l+1)));

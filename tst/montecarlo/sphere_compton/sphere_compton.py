@@ -3,7 +3,7 @@
 """
 Compton scattering in a uniform isothermal sphere against the Kompaneets Green's function.
 
-A point source at the centre of the sphere emits photons of energy x0 = E/kT, which
+A point source at the center of the sphere emits photons of energy x0 = E/kT, which
 Compton scatter on the sphere's thermal electrons until they cross the sphere's surface
 (src/pgen/mc_sphere_isoth.cpp, inputs/mc/athinput.sphere_compton).  Three comparisons are
 made on the escaping photons, each independent of the others:
@@ -264,7 +264,7 @@ def write_athinput(args, filename):
             'absorption': args.absorption, 'temp': f"{temp:.6e}", 'tau': str(args.tau),
             'x0': str(args.x0), 'radius': str(args.radius), 'scattering': args.scattering}
     # the mesh extents follow the radius; with --nx the grid is nx^3 over 2.5 radius,
-    # offset half a cell so the origin is a cell centre, in blocks of nx/2
+    # offset half a cell so the origin is a cell center, in blocks of nx/2
     scale = args.radius/float(read_athinput(template)['radius'])
     if args.nx:
         h = 2.5*args.radius/args.nx

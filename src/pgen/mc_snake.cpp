@@ -401,8 +401,8 @@ void TrackGeodesicInvariant(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
     return;
   }
 
-  // Normalised by k^t, not by k^x itself: k^t is conserved and sets the natural scale,
-  // whereas k^x passes through zero for any photon travelling perpendicular to x and
+  // Normalized by k^t, not by k^x itself: k^t is conserved and sets the natural scale,
+  // whereas k^x passes through zero for any photon traveling perpendicular to x and
   // would make a relative drift meaningless there.
   Real scale = std::fabs(pphot->k0p[ip]);
   if (scale == 0.0) return;
@@ -451,7 +451,7 @@ void PolarizationInFlatFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
 // cannot be confused.
 //
 // The error reported is the largest absolute departure over the sixteen components,
-// divided by the largest reference component.  A single normalisation for all of them,
+// divided by the largest reference component.  A single normalization for all of them,
 // rather than a per-component relative error, keeps components that are legitimately
 // near zero from dominating the result.
 
@@ -470,7 +470,7 @@ void TrackPolarizationInvariant(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
       for (int b = 0; b < 4; ++b) scale = std::max(scale, std::abs(nflat[a][b]));
 
     // Some photons never get a coherency tensor: MeridianBasis declines to build one for a
-    // photon travelling along the frame z axis, where the meridian is undefined, and also
+    // photon traveling along the frame z axis, where the meridian is undefined, and also
     // for one whose wavevector falls below TINY_NUMBER in whatever units the run uses.
     // Leaving the sentinel in place for those keeps them out of the statistics, and keeps
     // them distinguishable from a photon whose drift is legitimately zero -- which is

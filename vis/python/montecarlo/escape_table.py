@@ -23,7 +23,7 @@ ceiling, cells above tcut or below dcut or inside the horizon treated as empty. 
 emitting cell's own depth enters as the skin fraction (1 - e^-tau)/tau.
 
 Bands are log-spaced between --emin and --emax (eV).  The problem generator maps each of
-its escape-table groups to the band containing the group's centre, and clamps outside.
+its escape-table groups to the band containing the group's center, and clamps outside.
 
 Run it on the file the athinput file names in <montecarlo>/grid_from_file, not on a dump the
 Monte Carlo run wrote: the output keeps the input's block order, and the problem
@@ -95,7 +95,7 @@ def parse_args(argv=None):
 
 
 def horizon_mask(xc, yc, zc, spin, mass):
-    """True where the cell centre lies inside the Kerr-Schild horizon."""
+    """True where the cell center lies inside the Kerr-Schild horizon."""
     z, y, x = np.meshgrid(zc, yc, xc, indexing='ij')
     rr2 = x * x + y * y + z * z
     a2 = spin * spin

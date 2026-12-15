@@ -162,7 +162,7 @@ effective samples per output.
 
 Set \key{bias\_energy = false} to keep the cell allocation but draw energies as the
 other schemes do. That is the right choice when the escape probabilities are nearly flat
-in energy (pure scattering, or grey absorption), where the biased draw buys nothing and
+in energy (pure scattering, or gray absorption), where the biased draw buys nothing and
 only adds weight spread, and it is the way to isolate the effect of the cell allocation
 in a test.
 
@@ -178,7 +178,7 @@ weight of any cell is
 \key{<montecarlo> bias\_mix} is $\xi$; the default $0.99$ bounds every weight at 100
 equal weights; $1$ is pure importance sampling. The code applies the mix once, at the
 first initialization, by replacing the stored importance with $(1-\xi) + \xi I E/S$,
-so everything downstream (window centres included) sees the mixed value; later outputs
+so everything downstream (window centers included) sees the mixed value; later outputs
 of a \key{nout > 1} run reuse the mixed array and the reference weight recorded then.
 
 \paragraph{What it does and does not fix.} The bound acts on samples from cells whose
@@ -215,13 +215,13 @@ it remains the only roulette in the emission and equal schemes.
 
 Importance sampling at emission gives the ideal weight only while a sample stays where it
 was born. A sample that random-walks from a cell of importance $10^{-3}$ to one of
-importance $0.1$ now carries a hundred times the weight of its neighbours; one walking
+importance $0.1$ now carries a hundred times the weight of its neighbors; one walking
 the other way costs as much to push as ever while its expected contribution has become
 negligible. The window corrects both at every interaction:
 \begin{itemize}
-\item the sample's reference is the cell's window centre, $(S/N)$ over the mixed
+\item the sample's reference is the cell's window center, $(S/N)$ over the mixed
   importance at the sample's current energy group, times the sample's own ratio of weight
-  to centre at emission, stored in \key{Photon::wrefp};
+  to center at emission, stored in \key{Photon::wrefp};
 \item above \key{wwin\_top} times the reference the sample is split into
   $\min(\lceil w/\mathrm{ref}\rceil, \key{wwin\_max\_split})$ equal copies at the same
   state, which the transport loop scatters independently;
@@ -234,18 +234,18 @@ Both bounds default to 0, which disables that side; the window needs
 \paragraph{Why relative to the birth ratio.} A window set per cell alone would compare
 every sample with the cell's average weight. The energy sampler draws $\ln E$ flat and
 carries $e^{-x}$ in the weight, so Wien-tail samples are born far below any per-cell
-centre; such a window rouletted them wholesale and collapsed the 10--30~keV band of a
+center; such a window rouletted them wholesale and collapsed the 10--30~keV band of a
 test sphere to a single survivor, while splitting the soft samples at their first
 interaction. Referenced to each sample's birth ratio, the window acts only on the change
 since emission, migration between cells and energy groups and absorption decay, and
 leaves the emission's choices alone.
 
-\paragraph{Where the reference is taken.} The centre is taken at the sample's
+\paragraph{Where the reference is taken.} The center is taken at the sample's
 current energy group (\key{wwin\_energy}, default true): per cell, a hard photon
 entering a cooler cell is split although its own escape prospects did not change, and
 on a Compton sphere that made fifty times the copies. It is interpolated in $\ln p$
-between cell centres to the sample's position (\key{wwin\_interp}, default true): a
-cell-centred reference jumps by the neighbouring cells' importance ratio at every face,
+between cell centers to the sample's position (\key{wwin\_interp}, default true): a
+cell-centered reference jumps by the neighboring cells' importance ratio at every face,
 15 in the X-ray binary disk, while a random walker moves a fiftieth of a cell per
 scattering, so it is split and rouletted at every crossing, a fifth of all interactions.
 Interpolation halved the events on the sphere.
@@ -295,7 +295,7 @@ sample's history, which is what allows the two controls:
 \end{itemize}
 \key{Photon::strp} holds the flight's log weight factor and \key{Photon::taup} the depth
 left in the flight, carried across blocks so that a flight whose interaction point lies
-on a neighbouring block interacts there. Before \key{taup} existed such interactions were
+on a neighboring block interacts there. Before \key{taup} existed such interactions were
 redrawn on the new block and thereby skipped, about 1.6\% of them on a 16-cell block; with
 stretching that was a bias of several percent, and in analog transport it delayed those
 scatterings. The fix applies to every scheme.

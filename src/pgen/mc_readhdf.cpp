@@ -339,7 +339,7 @@ namespace {
 
 // Electron and ion number densities.  The ion density is what the free-free emission and
 // opacity read as species(1).  With table_ne the electron density is the table's; else
-// the gas is taken as neutral where the table's grey Rosseland mean falls below the
+// the gas is taken as neutral where the table's gray Rosseland mean falls below the
 // Thomson value of ionized gas and T < 1e5 K.
 
 }

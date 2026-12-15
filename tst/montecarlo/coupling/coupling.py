@@ -1,6 +1,6 @@
 """Coupling of the Monte Carlo source terms to the fluid, PASS/FAIL.
 
-A uniform grey absorbing slab in Cartesian coordinates, a blackbody surface at the lower
+A uniform gray absorbing slab in Cartesian coordinates, a blackbody surface at the lower
 x3 face (Lambertian, flux sigma T^4), `dynamic = true`, `coupled = true`, one cycle.  The
 radiation field is known in closed form: at optical depth tau from the face the flux is
 2 sigma T^4 E_3(tau) and the absorbed power per volume chi 2 sigma T^4 E_2(tau), so the
@@ -31,7 +31,7 @@ instead of 1.  `vel_cgs` and `l_cgs` are 1 so that the hydro of `mc_isoth`, writ
 cgs, needs no further conversion.
 
 needs: python configure.py --prob=mc_isoth --coord=cartesian -mc -hdf5 [-mpi] && make
-       (the hdf5 outputs; `<problem> kappa_abs` is the grey opacity the generator enrolls)
+       (the hdf5 outputs; `<problem> kappa_abs` is the gray opacity the generator enrolls)
 
 usage: python coupling.py --path /path/to/athena --workdir DIR [--nphot 400000]
        [--tau 0.1 3 3 --rho-code 0.01 10 1 --abs-method weight weight tau] [--no-budget]
@@ -53,7 +53,7 @@ SIGMA_SB = 5.670374419e-5
 KB = 1.380649e-16
 H_PLANCK = 6.62607015e-27
 C_CGS = 2.99792458e10
-KAPPA = 0.4           # cm^2/g, the grey absorption opacity
+KAPPA = 0.4           # cm^2/g, the gray absorption opacity
 TEMP = 1.0e4          # K
 RHO_PHYS = 1.0e-12    # g/cm^3
 HEIGHT = 1.0e11       # cm, x3 extent; the optical depth sets kappa_abs through the density

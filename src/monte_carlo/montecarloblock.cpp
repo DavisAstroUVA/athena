@@ -388,10 +388,10 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
   //     still normalized anywhere in it and there is nothing to reconstruct.  Consumers
   //     divide by vel(...,0) to recover beta^i.
   //
-  //   general relativity -- uprim holds the primitive uu^i and there is no stored
-  //     four-velocity at all.  FluidFourVelocity assembles one on demand at whatever
-  //     point it is asked about, which is the only way to get u.u = -1 where the vector
-  //     is used rather than only where it was built.
+  //   general relativity -- uprim holds the coordinate spatial four-velocity u^i of
+  //     the cell's center and no u^t.  FluidFourVelocity completes the four-velocity
+  //     on demand at whatever point it is asked about, which is the only way to get
+  //     u.u = -1 where the vector is used rather than only where it was built.
   if (GENERAL_RELATIVITY) {
     uprim.NewAthenaArray(ncells3,ncells2,ncells1,3);
   } else if (boosts || IsPolarized(pmy_mc->polarized) || pmy_mc->general_pusher_flag) {
@@ -2112,12 +2112,12 @@ void MonteCarloBlock::ComputeEmissionArray(int etype, Real &em_min, Real &em_max
 
 //----------------------------------------------------------------------------------------
 //! \fn void InterpCell(Real x, Real xl, Real xr, int i, int is, int ie, int &i0, Real &t)
-//! \brief the lower cell of the pair of centres bracketing x in cell i (faces xl, xr)
+//! \brief the lower cell of the pair of centers bracketing x in cell i (faces xl, xr)
 //! and the weight of the upper one; both clamped to the active range
 
 static void InterpCell(Real x, Real xl, Real xr, int i, int is, int ie, int &i0,
                        Real &t) {
-  const Real f = (x - 0.5*(xl+xr)) / (xr - xl);  // -0.5 .. 0.5 about the centre
+  const Real f = (x - 0.5*(xl+xr)) / (xr - xl);  // -0.5 .. 0.5 about the center
   if (f < 0.) {
     i0 = i - 1; t = f + 1.;
   } else {
@@ -2135,7 +2135,7 @@ static void InterpCell(Real x, Real xl, Real xr, int i, int is, int ie, int &i0,
 //! energy when wwin_energy is set and per cell otherwise
 
 Real MonteCarloBlock::WindowCenter(Photon *pphot, int ip) const {
-  // a flight carried from a neighbouring block can end in a ghost cell; the table
+  // a flight carried from a neighboring block can end in a ghost cell; the table
   // covers active cells only, so use the nearest one
   const int k = std::min(std::max(pphot->i3p[ip], ks), ke);
   const int j = std::min(std::max(pphot->i2p[ip], js), je);
@@ -2149,8 +2149,8 @@ Real MonteCarloBlock::WindowCenter(Photon *pphot, int ip) const {
     while (l < ng-1 && lne >= edges(l+1)) ++l;
     Real p;
     if (pmy_mc->wwin_interp) {
-      // trilinear in ln p between cell centres, so the reference is continuous across
-      // cell faces; constant beyond the block's outermost centres
+      // trilinear in ln p between cell centers, so the reference is continuous across
+      // cell faces; constant beyond the block's outermost centers
       int i0, j0, k0;
       Real tx, ty, tz;
       InterpCell(pphot->x1p[ip], pcoord->x1f(i), pcoord->x1f(i+1), i, is, ie, i0, tx);
@@ -2179,7 +2179,7 @@ Real MonteCarloBlock::WindowCenter(Photon *pphot, int ip) const {
 
 //----------------------------------------------------------------------------------------
 //! \fn void MonteCarloBlock::WeightWindow(Photon *pphot, int ip)
-//! \brief the window is set for each sample by its weight over the centre at emission,
+//! \brief the window is set for each sample by its weight over the center at emission,
 //! so it acts only on the change since then.  A sample above it is split into
 //! equal-weight copies at the same state, one below it survives at the window's
 //! reference with probability weight/reference or is absorbed carrying no weight.  The
@@ -2570,12 +2570,16 @@ void MonteCarloBlock::FillBounds(int &il, int &iu, int &jl, int &ju,
 //!                                             Real ucon[4]) const
 //! \brief four-velocity of cell (i3,i2,i1)'s frame, evaluated at the position x
 //
-// The normal uu^i carries no normalization constraint, so covariant velocities can
-// be obtained via the metric at specific x. The fluid state is assumed to be
-// piecewise constant.
+// The cell's coordinate spatial four-velocity u^i (uprim, formed at the center by
+// GetVelocity) is held fixed across the cell and u^t is solved from u.u = -1 with the
+// metric at x, so the frame is normalized where it is used and a fluid at rest is at
+// rest everywhere in its cell.  The root is the one continuous with the solution
+// outside the ergosphere; where the stored u^i admits no future-directed timelike
+// frame at x (inside the ergosphere with too little rotation) the normal observer at
+// x stands in.
 //
-// With boosts off uprim is zero and this returns the normal observer at x, which is both
-// the right answer and an exact one, since no cell-center quantity enters at all.
+// With boosts off this returns the normal observer at x, which is both the right
+// answer and an exact one, since no cell-center quantity enters at all.
 
 void MonteCarloBlock::FluidFourVelocity(Real x[4], int i3, int i2, int i1,
                                         Real ucon[4]) const {
@@ -2588,21 +2592,31 @@ void MonteCarloBlock::FluidFourVelocity(Real x[4], int i3, int i2, int i1,
 void MonteCarloBlock::FluidFourVelocity(const Real gcov[4][4], const Real gcon[4][4],
                                         int i3, int i2, int i1, Real ucon[4]) const {
 
-  const Real uu1 = uprim(i3,i2,i1,0);
-  const Real uu2 = uprim(i3,i2,i1,1);
-  const Real uu3 = uprim(i3,i2,i1,2);
-
-  const Real gamma2 = 1. + gcov[IMC1][IMC1]*uu1*uu1 + gcov[IMC2][IMC2]*uu2*uu2
-                    + gcov[IMC3][IMC3]*uu3*uu3
-                    + 2.*gcov[IMC1][IMC2]*uu1*uu2 + 2.*gcov[IMC1][IMC3]*uu1*uu3
-                    + 2.*gcov[IMC2][IMC3]*uu2*uu3;
-  const Real gamma = std::sqrt(gamma2);
   const Real alpha = 1.0/std::sqrt(-gcon[IMC0][IMC0]);
-
-  ucon[IMC0] = -gamma*alpha*gcon[IMC0][IMC0];
-  ucon[IMC1] = uu1 - gamma*alpha*gcon[IMC0][IMC1];
-  ucon[IMC2] = uu2 - gamma*alpha*gcon[IMC0][IMC2];
-  ucon[IMC3] = uu3 - gamma*alpha*gcon[IMC0][IMC3];
+  if (!boosts) {
+    // the normal observer at x, u^mu = -alpha g^{mu t}
+    for (int m=0; m<4; ++m) ucon[m] = -alpha*gcon[IMC0][m];
+    return;
+  }
+  const Real u1 = uprim(i3,i2,i1,0);
+  const Real u2 = uprim(i3,i2,i1,1);
+  const Real u3 = uprim(i3,i2,i1,2);
+  // g_tt (u^t)^2 + 2 g_ti u^i u^t + (1 + g_ij u^i u^j) = 0, the root 2C / (-B + sqrt(D))
+  const Real qa = gcov[IMC0][IMC0];
+  const Real qb = 2.*(gcov[IMC0][IMC1]*u1 + gcov[IMC0][IMC2]*u2 + gcov[IMC0][IMC3]*u3);
+  const Real qc = 1. + gcov[IMC1][IMC1]*u1*u1 + gcov[IMC2][IMC2]*u2*u2
+                  + gcov[IMC3][IMC3]*u3*u3 + 2.*gcov[IMC1][IMC2]*u1*u2
+                  + 2.*gcov[IMC1][IMC3]*u1*u3 + 2.*gcov[IMC2][IMC3]*u2*u3;
+  const Real disc = qb*qb - 4.*qa*qc;
+  const Real denom = (disc >= 0.) ? -qb + std::sqrt(disc) : -1.;
+  if (!(denom > 0.)) {
+    for (int m=0; m<4; ++m) ucon[m] = -alpha*gcon[IMC0][m];
+    return;
+  }
+  ucon[IMC0] = 2.*qc/denom;
+  ucon[IMC1] = u1;
+  ucon[IMC2] = u2;
+  ucon[IMC3] = u3;
 }
 
 //----------------------------------------------------------------------------------------
@@ -2756,14 +2770,30 @@ void MonteCarloBlock::GetVelocity() {
   FillBounds(il, iu, jl, ju, kl, ku);
 
   if (GENERAL_RELATIVITY) {
-    // Only the primitives are stored. They carry no normalization constraint, so
-    // FluidFourVelocity can assemble the four-velocity at any x.
+    // The coordinate spatial four-velocity u^i of each cell, from the primitive uu^i
+    // and the metric at the cell's center (CellMetric, where the primitives live):
+    // u^i = uu^i - gamma alpha g^{0i}.  FluidFourVelocity holds u^i fixed across the
+    // cell and renormalizes u^t where the frame is used, so a fluid at rest, u^i = 0,
+    // is at rest everywhere in the cell; the primitive uu^i = u^i + beta^i u^t is not,
+    // since the shift varies across the cell (by 2M/r in Kerr-Schild), and a frame
+    // rebuilt from it off the center would move relative to the fluid
+    AthenaArray<Real> g, gi;
+    g.NewAthenaArray(NMETRIC, iu+1);
+    gi.NewAthenaArray(NMETRIC, iu+1);
     for (int k=kl; k<=ku; ++k) {
       for (int j=jl; j<=ju; ++j) {
+        pmy_block->pcoord->CellMetric(k, j, il, iu, g, gi);
         for (int i=il; i<=iu; ++i) {
-          uprim(k,j,i,0) = pmy_block->phydro->w(IVX,k,j,i);
-          uprim(k,j,i,1) = pmy_block->phydro->w(IVY,k,j,i);
-          uprim(k,j,i,2) = pmy_block->phydro->w(IVZ,k,j,i);
+          const Real uu1 = pmy_block->phydro->w(IVX,k,j,i);
+          const Real uu2 = pmy_block->phydro->w(IVY,k,j,i);
+          const Real uu3 = pmy_block->phydro->w(IVZ,k,j,i);
+          const Real gamma = std::sqrt(1. + g(I11,i)*uu1*uu1 + g(I22,i)*uu2*uu2
+                                       + g(I33,i)*uu3*uu3 + 2.*g(I12,i)*uu1*uu2
+                                       + 2.*g(I13,i)*uu1*uu3 + 2.*g(I23,i)*uu2*uu3);
+          const Real alpha = 1./std::sqrt(-gi(I00,i));
+          uprim(k,j,i,0) = uu1 - gamma*alpha*gi(I01,i);
+          uprim(k,j,i,1) = uu2 - gamma*alpha*gi(I02,i);
+          uprim(k,j,i,2) = uu3 - gamma*alpha*gi(I03,i);
         }
       }
     }
