@@ -133,6 +133,13 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   // overestimates T by c^2/(rideal*T) -- twenty-one orders of magnitude for T = 1e6 K.
   Real tconv = (tgas_cgs > 0.) ? tgas_cgs : 1./rideal;
 
+  // keplerian = true puts the fluid on circular orbits about the axis at the Keplerian
+  // angular velocity of its radius, a stationary axisymmetric flow that is geodesic on
+  // the equatorial plane; false leaves it static
+  const bool keplerian = pin->GetOrAddBoolean("problem","keplerian",false);
+  const Real mbh = pin->GetReal("coord","m");
+  const Real abh_spin = pin->GetReal("coord","a");
+
   AthenaArray<Real> b;
   b.NewAthenaArray(3, ncells3, ncells2, ncells1);
 
@@ -190,9 +197,27 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
           ATHENA_ERROR(msg);
         }
         Real u0 = 1./std::sqrt(-glower(I00,i));
+        Real u3 = 0.;
+        if (keplerian) {
+          // u^phi = Omega u^t with Omega = sqrt(M) / (r^(3/2) + a sqrt(M)), the same in
+          // Kerr-Schild as in Boyer-Lindquist coordinates on a circular orbit, and u^t
+          // from the normalization with the full metric
+          const Real omega = std::sqrt(mbh)/(std::pow(x1, 1.5) + abh_spin*std::sqrt(mbh));
+          const Real norm = -(glower(I00,i) + 2.*glower(I03,i)*omega
+                              + glower(I33,i)*omega*omega);
+          if (norm <= 0.) {
+            std::stringstream msg;
+            msg << "### FATAL ERROR in Problem Generator\n"
+                << "no circular orbit at r = " << x1 << ", theta = " << pcoord->x2v(j)
+                << " (keplerian = true)" << std::endl;
+            ATHENA_ERROR(msg);
+          }
+          u0 = 1./std::sqrt(norm);
+          u3 = omega*u0;
+        }
         Real uu1 = -gupper(I01,i)/gupper(I00,i) * u0;
         Real uu2 = -gupper(I02,i)/gupper(I00,i) * u0;
-        Real uu3 = -gupper(I03,i)/gupper(I00,i) * u0;
+        Real uu3 = u3 - gupper(I03,i)/gupper(I00,i) * u0;
 
         phydro->w(IDN,k,j,i) = phydro->w1(IDN,k,j,i) = rho / rho_cgs;
 

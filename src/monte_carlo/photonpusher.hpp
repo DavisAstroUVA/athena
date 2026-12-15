@@ -139,6 +139,9 @@ public:
   void DDMCEmerge(Photon *pphot, MCRandom *pran, int ip, int face, bool advective = false);
   void DDMCArrive(Photon *pphot, int ip);
   void DDMCHop(Photon *pphot, MCRandom *pran, int ip, int face);
+  //! the redshift of a walker's energy over a displacement inside its cell (ddmc.cpp)
+  void DDMCShiftEnergy(Photon *pphot, int ip, int i3, int i2, int i1,
+                       const Real from[3], const Real to[3]);
   void DDMCAdvect(Photon *pphot, MCRandom *pran, int ip, int face);
   //! whether a photon of comoving energy e can be a walker in cell (i3,i2,i1)
   bool DDMCIsNode(int i3, int i2, int i1, Real e);

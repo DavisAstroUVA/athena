@@ -246,6 +246,7 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
   ddmc_tau = pin->GetOrAddReal("ddmc","tau",3.);
   ddmc_albedo_min = pin->GetOrAddReal("ddmc","albedo_min",0.);
   ddmc_margin = pin->GetOrAddInteger("ddmc","margin",1);
+  ddmc_hop_redshift = pin->GetOrAddBoolean("ddmc","hop_redshift",true);
   {
     std::string rb = pin->GetOrAddString("ddmc","emergence","asymptotic");
     if (rb == "asymptotic") {

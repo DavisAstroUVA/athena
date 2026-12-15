@@ -495,8 +495,11 @@ Kerr-Schild transport passes against its flat control; the shell's free-free sof
 the lattice's residence excess in the boundary cell times the absorption there, the
 albedo floor `<ddmc> albedo_min` built and shown not to be its remedy, the margin
 `<ddmc> margin` of analog cells against an escape boundary built, default 1, and shown
-to close the soft end on the flat and Kerr-Schild shells); item 5 and gates G4 and G5
-open.  The constructor admits `<ddmc> enable` under the general
+to close the soft end on the flat and Kerr-Schild shells; the hop redshift built as
+the four-acceleration term with the half-cell terms, verified per photon to 0.01
+percent under the exact static frame, and the frame rebuilt at the photon found to
+carry a spurious velocity on coarse cells, left for decision); item 5 and gates G4 and
+G5 open.  The constructor admits `<ddmc> enable` under the general
 pusher in any spacetime and refuses it with polarization.
 
 What items 3 and 4 built.  `MonteCarloBlock::DDMCCellVelocity` and `DDMCCellGammaBeta`
@@ -790,12 +793,76 @@ deflection over a step is 1e-4 of a cell at r = 6, and on the shell r over the w
 cell and redo it to the crossed face (the straight-line fraction), making every crossing
 a face step.  A known limit of item 4 until then.
 
-Open for G4: a hop keeps the walker's comoving energy, which in curved spacetime ignores
-the gravitational redshift between the two cells' fluid frames (1e-4 across a shell
-cell, a percent per cell in the XRB).  The rule that is exact for the isotropic mean in a
-stationary metric is to conserve E_inf = -u_t e over a hop and an advective crossing, u_t
-the cell fluid's covariant time component (gamma in flat space, alpha for a static
-fluid); it needs a shell thick in radius to measure (r = 4 to 6, alpha 0.82 to 0.87).
+The hop redshift (built 2026-12-14, `<ddmc> hop_redshift`, default true, under the
+general pusher in general relativity).  A hop keeps the walker's comoving energy, which
+in curved spacetime ignores the redshift between the two cells' fluid frames (1e-4
+across a thin shell cell, a percent per cell in the XRB).  The rule first written here,
+to conserve E_inf = -u_t e over a hop, is right for a static fluid only: for a fluid on
+geodesics (a Keplerian disk) -u_t varies between orbits while the isotropic mean of the
+comoving energy does not change at first order, so that rule would redshift a photon
+diffusing across a Keplerian disk by about d ln(-u_t), 6 percent from r = 4 to 6.  The
+general first-order statement is the acceleration term of the comoving-frame energy
+equation, d ln e = -a_i dx^i over the hop's displacement, a_i the covariant spatial
+four-acceleration of the frame the walk reads, which is d_i ln(lapse) for a static
+fluid (where it reduces to the E_inf rule) and zero for a geodesic fluid.
+`DDMCBuildAcceleration` forms a_i = u^j d_j u_i - (1/2) u^m u^n d_i g_mn at every cell
+of the table from the covariant four-velocities the table now holds (slots 29 to 32)
+and the metric's derivative over a small step (slots 33 to 35); the Christoffel
+contraction collapses to the second term by the symmetry of u^j u^l, the flow is taken
+as stationary (a snapshot cannot supply u^t d_t u_i; the convective term vanishes for a
+static or axisymmetric circular flow and the metric term carries the gravity), and
+without boosts the frame is the normal observer, whose acceleration is the lapse
+gradient.  On the Kerr-Schild shell the static value is 1/(r(r-2)), the exact
+four-acceleration of a static observer in Schwarzschild, to six digits, and the
+Keplerian value (`mc_isoth_gr` gained `<problem> keplerian = true`, circular orbits at
+sqrt(M)/(r^(3/2) + a sqrt(M)) with u^t from the full metric) is 17 times smaller a
+cell off the equator with a_phi zero.  A hop takes the mean of the two cells'
+accelerations over the centre-to-centre displacement (`DDMCHop`, before the position is
+moved, so a walker crossing a block face carries the shifted energy); a walker's energy
+is referred to its cell's centre, so `DDMCShiftEnergy` carries the photon's energy from
+where it scattered to the centre at a conversion, from the face to the neighbour's
+centre at a face conversion, and from the centre to where the photon is set down at an
+emergence or a release.  An advective crossing keeps the energy: the fluid's own
+worldline carries only the adiabatic term, which the dwell applies.
+
+Verified per photon on the thick shell (r = 4 to 6, 8 cells, Thomson only, absorbing
+inside, the energy at infinity stamped at the first move into a user column of a
+scratch build and read back at escape): with the exact static frame at every position
+the analog conserves it to 0.06 percent rms (the integrator) and the lattice with the
+rule to 0.075 percent rms with a bias of 0.01 percent.  The gate under that frame
+(2e6 photons, 4 ranks): the lattice's escaping mean energy is 0.9993 +- 0.0011 of the
+analog's and every band from 0.2 to 15 keV sits at the same 1.04 (the lattice escapes
+4 percent more weight, the inner absorbing face's discretization, energy-blind);
+without the rule the mean is 1.023 and the bands climb from 1.00 at 0.2 keV to 1.32 at
+8 to 15 keV, the redshift's signature on a falling spectrum (3.6 to 3.9 percent in the
+mean with the stock frame, the ratio 0.8165 over the mean of sqrt(1 - 2/r_birth) of the
+escapers).  On the Keplerian shell (r = 12 to 16) the rule
+moves the escaping mean energy by 0.2 percent and both lattices are within 0.6 percent
+of analog.
+
+Found on the way, and the reason the gate had to be made with the exact frame: the
+fluid frame rebuilt at the photon's position (`FluidFourVelocity`) takes the cell's
+normal-frame primitive velocity uu^i with the metric at the photon, and uu^i = u^i +
+beta^i u^t varies across a cell even for a fluid at rest (beta^r = 2M/r/(1 + 2M/r) in
+Kerr-Schild), so the frame off the centre moves relative to the fluid by d(uu)/dr
+times the offset: 0.7 to 1.5 percent of c at the faces of the thick shell's cells
+(0.25 M wide at r = 4 to 6).  Every transform made off the centre is Doppler-shifted
+by that velocity: the analog run random-walks each photon's energy at infinity by 11
+percent rms over its 900 scatterings (median unbiased, the same at stepsize 0.1 and
+0.02), and the lattice by 6 percent with a +1.5 percent median bias, because its
+frame events are at faces, where the spurious velocity has one sign (outward at an
+outer face) and the directions are one-sided.  The escaping mean energy of the stock
+runs is therefore 1.8 percent high for the lattice against the stepsize 0.02 analog
+and 1.3 percent of the analog's escapers lie below the physical floor.  The thin G3
+shell (cells 0.00625 wide) cannot see it; the XRB, with cells 0.1 to 0.3 M wide
+where beta^r varies by order unity per M, would broaden every scattering by several
+percent.  The cure is to hold the cell's coordinate spatial four-velocity u^i (at the
+centre, once per build) and renormalize u^t at the photon's position, which is exact
+for a fluid at rest and piecewise constant for a moving one; it changes every
+general-relativistic result statistically and is the user's decision.  Also found: a
+reflecting inner Monte Carlo boundary under the general pusher on this shell sent
+photons through the polar boundary with energies above the source's (the known polar
+runaway) and the run stalled; the gate keeps the absorbing boundary.
 
 What the survey found.  The walk is nearer covariant than the sketch above assumed.
 The lab time of a dwell, `gam * ct`, and the drift, `gam * beta * ct`, are `u^t ct`

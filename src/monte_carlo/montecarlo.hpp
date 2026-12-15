@@ -404,6 +404,12 @@ public:
   // at its conversion and dwell at the diffusion rate, an excess path on which it is
   // absorbed before it escapes
   int ddmc_margin;
+  // under the general pusher in general relativity a hop carries the walker's comoving
+  // energy through the acceleration term of the comoving-frame energy equation,
+  // d ln e = -a_i dx^i over the hop's displacement, a_i the four-acceleration of the
+  // frame the walk reads (the gradient of ln(lapse) for a static fluid, zero for a
+  // fluid on geodesics); off, a hop keeps the energy
+  bool ddmc_hop_redshift;
   DDMCEmergence ddmc_emergence;
   bool ddmc_report;
   // The frequency lattice of a resonance line (ddmc_line.cpp): one grid of comoving
@@ -766,10 +772,14 @@ public:
   // that observer's tetrad basis, and 26..28 the cell's depth along each axis in the
   // fluid's frame, which the leakage rates and the face conversion take (slots 7..9
   // hold the normal observer's depth, which the hop deposit takes with the coordinate
-  // volume)
+  // volume), and in general relativity 29..32 the covariant four-velocity of the frame
+  // the walk reads (the fluid's, or the normal observer's without boosts) and 33..35
+  // the covariant spatial components of that frame's four-acceleration
+  // (DDMCBuildAcceleration), which the hop's redshift takes
   enum {DDMC_RATE_TOT = 6, DDMC_RATE_W = 7, DDMC_RATE_DIV = 10, DDMC_RATE_U = 11,
         DDMC_RATE_SQRTG = 15, DDMC_RATE_G = 16, DDMC_RATE_GT = 22, DDMC_RATE_BT = 23,
-        DDMC_RATE_WF = 26, DDMC_NRATE = 29, DDMC_NRATE_LEGACY = 11};
+        DDMC_RATE_WF = 26, DDMC_RATE_UCOV = 29, DDMC_RATE_A = 33, DDMC_NRATE = 36,
+        DDMC_NRATE_LEGACY = 11};
   int64_t nddmc[NDDMCCOUNT];
   Real nddmc_scat; // scatterings the dwells stood for
   int64_t nddmc_cells; // diffusion cells on the block at the last build
@@ -815,6 +825,9 @@ public:
   //! from comoving energy e0, admitted to a wing node or reflected about its edge
   void DDMCLineEntry(Photon *pphot, int ip, Real e0);
   void BuildDDMCRates();
+  //! the four-acceleration of the walk's frame in every cell of the table, from the
+  //! covariant four-velocities the table holds and the metric's derivatives
+  void DDMCBuildAcceleration();
   //! widths of a cell along its coordinate directions at its centre, code length
   void DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const;
   void DDMCFaceFactors(int i3, int i2, int i1, Real g[6]) const;
