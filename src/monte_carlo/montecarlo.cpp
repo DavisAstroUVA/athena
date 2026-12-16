@@ -464,6 +464,19 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
   MPI_Bcast(&ncells, sizeof(int64_t), MPI_BYTE, 0, MPI_COMM_WORLD);
 #endif
 
+  // The Compton cross-section table, before any block reads it.  Every rank builds a
+  // share of the rows and gathers the rest, so this is a collective call.
+  if (scattering_meth == SCATCOMP) {
+    int comptonio = pin->GetOrAddInteger("montecarlo","comptonio",1);
+    if (Globals::my_rank == 0) {
+      if (comptonio > 0)
+        std::cout << "Creating table for Compton cross section." << std::endl;
+      else
+        std::cout << "Reading in table for Compton cross section." << std::endl;
+    }
+    GenerateComptonTable(comptonio);
+  }
+
   // Create MonteCarloBlock for each MeshBlock for this process
   nblocal = pmy_mesh->nblocal;
   nbtotal = pmy_mesh->nbtotal;
@@ -1650,8 +1663,12 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
   // Update MC blocks if needed
   for (int nb=0; nb<nblocal; nb++) {
     MonteCarloBlock *pmcb = my_blocks(nb);
-    // dynamic MC: (re)initialize the fluid-derived arrays for this cycle
-    if (dynamic) SetupBlockFromFluid(pmcb);
+    // dynamic MC: (re)initialize the fluid-derived arrays for this cycle, then the
+    // lattice, which reads the velocities and the problem generator's accel_mask
+    if (dynamic) {
+      SetupBlockFromFluid(pmcb);
+      pmcb->BuildDDMCRates();
+    }
     // Reset the photon boundary state for this transport, in both modes.
     pmcb->pphot->ClearBoundary();
     // reset counters
@@ -2269,11 +2286,10 @@ void MonteCarlo::SetupBlockFromFluid(MonteCarloBlock *pmcb) {
   pmcb->GetDensity();
   pmcb->GetTemperature();
   pmcb->GetNumberDensity();
-  // ComputeFreeFreePrefactor, BuildOpacityTables, and BuildDDMCRates
+  // ComputeFreeFreePrefactor and BuildOpacityTables
   // called after temperature and number densities have been set
   pmcb->ComputeFreeFreePrefactor();
   pmcb->BuildOpacityTables();
-  pmcb->BuildDDMCRates();
   if (boosts) {
     pmcb->GetVelocity();
     pmcb->ComputeTransformations();

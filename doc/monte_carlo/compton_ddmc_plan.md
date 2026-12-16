@@ -913,8 +913,51 @@ one or two steps of the integrator, and the 1.5e8 left are in cells of half-widt
 0.06 to 2, where a flight crosses whole cells at ten steps each and the face test runs
 at every entry into a diffusion cell; the remaining steps plus the lattice's own events
 (a dwell with its Kompaneets draw, a conversion with its frame transforms) hold the
-time, as the random walk found on the hires count.  A profile of the lattice run is
-the next measurement before G5.  The bands (`band_luminosity.py`, lattice over analog
+time, as the random walk found on the hires count.  The profile (2026-12-15, gprof on a
+`-pg` copy of the tree, `$TMPDIR/xrbprof`, the same input file at 2 intervals of 2e5
+photons on 48 ranks, `$TMPDIR/g4/profL` and `profA`, per-rank profiles summed) settles
+it.  The transport is the general pusher's integration in both runs: `GeneralPusher::Move`
+and its children are 1114 s of CPU in the lattice run and 1149 s in the analog one, the
+lattice's own functions (the face test, the flight-start conversion, the walk with its
+Kompaneets draws, the hops) 35 s, and the scatterings themselves 23 s in the analog run.
+The analog run takes 1.08e9 RK4 steps for 8.2e7 scatterings, the lattice run 1.01e9 for
+1.7e7: the 6.5e7 scatterings the lattice removes cost 7.3e7 steps, about one each, since a
+flight in a cell ten mean free paths deep is a tenth of a cell and one step, while the
+other 1.0e9 steps, 2500 per photon at 1.1 microseconds each, are flights across thin
+cells at ten steps per cell (`stepsize` 0.1 with `varystep`).  The lattice's ceiling on
+this snapshot is therefore the share of steps in diffusion cells, 7 percent, not the
+share of scatterings, 80 percent; the profiled pair's transport wall times are 75.3 s
+and 78.9 s, 1.05, and the 1.22 of the full runs is within the run-to-run spread of the
+slowest rank.  The hires count's ceiling of 2.8 was a ceiling in scatterings and is
+expected to fall the same way, so G5 is a check of accuracy, not of speed.  Within a
+step, the metric's inverse and its derivative (`FillInverseDerivative` 333 s, the
+metric and inverse evaluations about 300 s more) are most of the cost, the opacities
+(Compton and free-free, once per step) about 75 s.  Setup is 45 s of wall time on
+either run: the Compton cross-section table built whole on every rank
+(`GenerateComptonTable`, 7 s of CPU per rank, 346 s in all), the rate build run twice per
+block and in the analog run too, since `report = true` builds the mask (393 s, most of it
+the general pusher's two-point quadrature of the metric in `DDMCCellGeometry` over every
+ghost cell), and `GRUser`'s metric arrays, whose `CartesianKerrSchild` reads `<coord> a`
+and `m` from the parameter input by string at each of its 5.7e8 calls (120 s).  The
+levers for these runs are therefore the step count (the first-order `stepsize`
+dependence is what holds the step at 0.1 of a cell; a second-order extinction along the
+step would let it grow, and a straight-line step far from the hole, where the metric is
+flat to the step's accuracy, would skip the metric derivatives), not the lattice.
+The setup was cut the same day: the MonteCarlo constructor builds the Compton table once,
+each rank computing a share of its rows and gathering the rest; `mc_readhdf_gr` reads
+`a` and `m` once in `InitUserMeshData`; and the rates are built once, after the
+problem generator's hook (at startup and on a block's arrival) or after
+`SetupBlockFromFluid` in a dynamic run.  `SetupBlockFromFluid` had built them before
+`GetVelocity`, so a dynamic run's divergence and general-relativistic frame were the
+previous cycle's; a static run rebuilt them after the hook and was unaffected.  The
+cut also exposed `MonteCarloBlock::nphrun` left uninitialized where a problem generator
+supplies the emission (`mc_sphere_isoth`), which put garbage in the run's `ntot` and
+the photon list's header once the heap layout changed; the constructor now zeroes it.
+Checks: the Thomson and Compton cubes (`mc_sphere_isoth`, one rank) and the thick
+Kerr-Schild shell (one rank) bitwise against the binary before the change, the table
+from four ranks bitwise against the serial one, and the X-ray binary on 48 ranks with
+the same lattice (4 428 488 diffusion cells) and the same table, its setup 37 to 40 s
+before and 10 to 11 s after.  The bands (`band_luminosity.py`, lattice over analog
 with the error from both runs' four-output scatter): total 0.94 +- 0.04, 0.1 to 0.3
 keV 0.86 +- 0.08, 0.3 to 1 keV 0.90 +- 0.05, 1 to 3 keV 0.94 +- 0.05, 3 to 10 keV 1.06
 +- 0.28; every band within 2 sigma of the scatter, which is the gate, but the scatter

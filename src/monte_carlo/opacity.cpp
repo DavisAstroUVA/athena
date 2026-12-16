@@ -8,11 +8,16 @@
 
 // C++ headers
 #include <stdexcept>
+#include <vector>
 
 // Athena++ headers
 #include "montecarlo.hpp"
 #include "mcutils.hpp"
 #include "../globals.hpp"
+
+#ifdef MPI_PARALLEL
+#include <mpi.h>
+#endif
 
 // SWD: remove or reconfigure
 // Lookup table parameters -- chosen to match GRMONTY (Dolence et al. 2009) defaults
@@ -199,13 +204,12 @@ Real DustScatteringOpacity(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
 // electrons. Current version uses direct integration asin GRMONTY rather than
 // approximate method of PSS.  Values are chosen to match GRMONTY (Dolence+ 2009) defaults
 //
-// Builds at most once per process.  xsect and the four scale factors are file-scope
-// globals derived from compile-time constants and, for io == 0, from a file that does not
-// change during a run, so a second call can only write the same numbers into the same
-// memory.
+// Called once per process by the MonteCarlo constructor, on every rank together: with
+// io > 0 each rank computes a contiguous share of the energy rows and the rows are
+// gathered on all ranks, which gives the same table as a serial build.  xsect and the
+// four scale factors are file-scope globals; a second call returns at once.
 //
-// io == 2 writes the table to disk, and that side effect likewise happens only on the
-// first call.  The caller passes the same io for every block, so this is what is wanted.
+// io == 2 also writes the table to disk, from rank 0; io == 0 reads it on every rank.
 
 void GenerateComptonTable(int io) {
   static bool table_built = false;
@@ -218,13 +222,27 @@ void GenerateComptonTable(int io) {
     lmine = log10(MINE);
     lmint = log10(MINT);
 
-    for (int i = 0; i <= NE; ++i) {
+    // the rows [row_lo, row_hi) of rank r, as offsets and counts of Reals into xsect
+    const int nrank = Globals::nranks;
+    std::vector<int> offset(nrank), count(nrank);
+    for (int r = 0; r < nrank; ++r) {
+      const int row_lo = (NE + 1)*r/nrank, row_hi = (NE + 1)*(r + 1)/nrank;
+      offset[r] = row_lo*(NT + 1);
+      count[r] = (row_hi - row_lo)*(NT + 1);
+    }
+    const int row_lo = offset[Globals::my_rank]/(NT + 1);
+    const int row_hi = row_lo + count[Globals::my_rank]/(NT + 1);
+    for (int i = row_lo; i < row_hi; ++i) {
       Real energy = pow(10.,lmine + i * dle);
       for (int j = 0; j <= NT; ++j) {
         Real theta = pow(10.,lmint + j * dlt);
         xsect[i][j] = log10( ComptonCrossSection(energy,theta) );
       }}
-    if (io == 2) {
+#ifdef MPI_PARALLEL
+    MPI_Allgatherv(MPI_IN_PLACE, 0, MPI_DATATYPE_NULL, &xsect[0][0], count.data(),
+                   offset.data(), MPI_ATHENA_REAL, MPI_COMM_WORLD);
+#endif
+    if (io == 2 && Globals::my_rank == 0) {
       // open file for output
       FILE *pfile;
       std::string fname;

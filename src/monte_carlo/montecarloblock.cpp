@@ -71,6 +71,10 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
   lb_time = 0.0;
   lb_nstep = 0;
   lb_pending = 0.0;
+  // photons emitted and still to emit this transport; a problem generator that supplies
+  // its own emission sets nphremain and counts through nphrun from zero
+  nphrun = 0;
+  nphremain = 0;
 
   // Initialize scat_pend_* to empty state
   scat_pend_sum_ = 0.0;
@@ -203,15 +207,7 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
       Scatter = ScatterThomsonUnpolarized;
     coherent_scattering = true;
   } else if (scattering_meth == SCATCOMP) {
-    int comptonio = pin->GetOrAddInteger("montecarlo","comptonio",1);
-    if (pmy_block->gid == 0) {
-      if (comptonio > 0)
-        std::cout << "Creating table for Compton cross section." << std::endl;
-      else
-        std::cout << "Reading in table for Compton cross section." << std::endl;
-    }
-    // Builds at most once per process, not once per block; see the note on the function.
-    GenerateComptonTable(comptonio);
+    // the cross-section table was built by the MonteCarlo constructor
     ScatteringOpacity = ComptonOpacity;
     if (IsPolarized(pmy_mc->polarized)) {
       Scatter = ScatterComptonPolarized;
@@ -802,7 +798,6 @@ void MonteCarloBlock::RayTracePhotonsOnBlock(int etype) {
   Real const to_eulr = -1.0;
   int nbuf = 0;
 
-  printf("remain: %lld \n",static_cast<long long>(nphremain));
   // Emit photons to replace those that left meshblock or were terminated
   // Limit ntodo to number of remaining photons on block
   int ntodo = static_cast<int>(std::min<int64_t>(nphremain, loop_max_size));
