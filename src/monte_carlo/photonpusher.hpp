@@ -35,7 +35,7 @@ struct MRWCellFrame {
   Real beta[3];      // the fluid's drift relative to the cell along the box axes, in
                      // box lengths per unit lab time (units of c); under the general
                      // pusher this is the whole coordinate drift u^i/gamma, shift included
-  Real beta_tet[3];  // the fluid's velocity on the lab tetrad legs, for the moments
+  Real beta_tet[3];  // the fluid's velocity in the lab tetrad, for the moments
   Real gam;          // its Lorentz factor against the lab (normal) observer
   Real lapse;        // lab proper time per coordinate time (1 for the legacy pushers)
   bool general;      // built by the general pusher
@@ -45,6 +45,10 @@ class Coordinate;
 
 //---------------------- prototypes for photon moving ------------------------------------
 Real GetOpticalDepth(MCRandom *pran);
+
+//! the extrapolation distance of the asymptotic diffusion-limit boundary condition of
+//! discrete diffusion, in mean free paths (Habetler & Matkowsky 1975)
+constexpr Real kDDMCLambda = 0.7104;
 
 //----------------------------------------------------------------------------------------
 //! \class PhotonPusher
@@ -67,10 +71,11 @@ public:
   // function pointers
   UserMoveFunc_t UserWorkInMove;
 
-  const MRWTables *mrw_; // MRW tables (see mrw.hpp)
-  Real mrw_s_pmax_; // sphere time at MRW fraction is accel_pmax
+  const MRWTables *mrw_tables_; // MRW tables (see mrw.hpp)
+  Real mrw_s_pmax_; // sphere time at MRW fraction is mrw_pmax
 
-  bool acceleration;
+  bool mrw_;
+  bool ddmc_; // discrete diffusion on (pmy_mc->ddmc)
   bool boosts;
   bool resonance;
   bool compton;
@@ -99,6 +104,11 @@ public:
   virtual void MovePhotonToNextZone(Photon *pphot, MCCoord *pco,
                MonteCarloBlock *pmcb, int face, bool ascend[3], int ip);
   virtual bool UpdateZone(Photon *pphot, int ip);
+  //! the lab-frame opacities of the photon's cell at its energy and direction
+  void UpdateOpacities(Photon *pphot, int ip);
+  //! the factor from the lab energy to the comoving one at the photon's position and
+  //! direction; the general pusher evaluates it with the metric pair it carries
+  virtual Real ComovingShift(Photon *pphot, int ip);
   virtual bool IsOnBlock(Photon *pphot, int ip);
 //  virtual bool UpdateSingleZone(Photon *pphot, int ip, bool *multizone);
   // Modified random walk (mrw.cpp)
@@ -114,12 +124,65 @@ public:
   virtual bool MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr);
   //! one step; false when it declines and leaves the photon untouched
   bool MRWStep(Photon *pphot, MCRandom *pran, int ip);
-  // Resonant-scattering acceleration (general pusher)
-  virtual Real SampleEscapeTime(MCRandom *pran, Real decayRate, Real sphereRadius,
-                                Real diffusionTime);
-  virtual void MRWResonanceAcceleration(Photon *pphot, MCRandom *pran, Real dist,
-                               Real tauacc, Real &path_length, Real &k1, Real &k2,
-                               Real &k3, int ip);
+  // DDMC functions (ddmc.cpp)
+  //! convert a photon starting a flight in a diffusion cell, then walk it;
+  bool DDMCBeforeFlight(Photon *pphot, MCRandom *pran, int ip, bool first);
+  //! convert or return a photon whose next cell is a diffusion cell
+  bool DDMCFaceTest(Photon *pphot, MCRandom *pran, int ip, int face,
+                    const bool ascend[3]);
+  //! whether a photon's lab storage differs from its comoving one (a moving fluid, or
+  //! the general pusher's coordinate components), so that the lattice transforms it
+  bool DDMCFrames() const;
+  void DDMCWalk(Photon *pphot, MCRandom *pran, int ip);
+  void DDMCConvert(Photon *pphot, int ip);
+  void DDMCRelease(Photon *pphot, MCRandom *pran, int ip, bool energy = false);
+  void DDMCEmerge(Photon *pphot, MCRandom *pran, int ip, int face, bool advective = false);
+  void DDMCArrive(Photon *pphot, int ip);
+  void DDMCHop(Photon *pphot, MCRandom *pran, int ip, int face);
+  //! the redshift of a walker's energy over a displacement inside its cell (ddmc.cpp)
+  void DDMCShiftEnergy(Photon *pphot, int ip, int i3, int i2, int i1,
+                       const Real from[3], const Real to[3]);
+  void DDMCAdvect(Photon *pphot, MCRandom *pran, int ip, int face);
+  //! whether a photon of comoving energy e can be a walker in cell (i3,i2,i1)
+  bool DDMCIsNode(int i3, int i2, int i1, Real e);
+  void DDMCPlaceAtCenter(Photon *pphot, int ip, int i3, int i2, int i1);
+  void DDMCSetWalker(Photon *pphot, int ip, bool comoving = false);
+  //! the walker's six face rates and their sum
+  Real DDMCRates(Photon *pphot, int ip, Real rate[6]);
+  //! the total extinction of cell (n3,n2,n1) at the photon's energy: the walker's bin
+  //! value, or with photon = true the value at its own frequency
+  Real DDMCNeighborExtinction(Photon *pphot, int ip, int n3, int n2, int n1,
+                               bool photon = false);
+  //! the extinction that weights a face crossing's force deposit in cell (i3,i2,i1)
+  Real DDMCDepositExtinction(Photon *pphot, int ip, int i3, int i2, int i1);
+  //! Compton: the cell's theta, kT, n_e sigma_T and free-free parameter
+  bool DDMCComptonCell(int i3, int i2, int i1, Real &theta, Real &kT, Real &nsig,
+                       Real &lam);
+  //! Compton: whether a photon of comoving energy e can walk in cell (i3,i2,i1)
+  bool DDMCComptonOK(Real e, int i3, int i2, int i1);
+  //! whether the photon's albedo in cell (i3,i2,i1) reaches <ddmc> albedo_min
+  bool DDMCAlbedoOK(Photon *pphot, int ip, int i3, int i2, int i1);
+  //! the photon's energy in the frame of its cell's fluid, the photon untouched
+  Real DDMCComovingEnergy(Photon *pphot, int ip);
+  //! convert walker to a transport photon
+  void DDMCLeave(Photon *pphot, MCRandom *pran, int ip);
+  //! the unit normal of a face of constant x^axis in the comoving frame at the photon
+  void DDMCFaceNormal(Photon *pphot, int ip, int axis, Real n[3]);
+  // the frequency lattice (ddmc_line.cpp)
+  //! the walker's two frequency-face rates and their sum
+  Real DDMCLineRates(Photon *pphot, int ip, Real rate[2]);
+  //! a hop through frequency face side (0 down, 1 up)
+  void DDMCLineHop(Photon *pphot, MCRandom *pran, int ip, int side);
+  //! emergence through a frequency face into bin b, the energy drawn in it or kept
+  void DDMCLineEmerge(Photon *pphot, MCRandom *pran, int ip, int b, bool draw);
+  //! the six face rates of a core walker, averaged over its cell's core node
+  Real DDMCLineCoreRates(Photon *pphot, int ip, Real rate[6]);
+  //! the frequency at which a core walker crosses face f, in proportion to the
+  //! per-frequency rate of that face (face < 0: uniform over the node)
+  Real DDMCLineCoreDraw(Photon *pphot, MCRandom *pran, int ip, int face);
+  //! the per-frequency rate of face f of cell (i3,i2,i1) at reference offset x
+  Real DDMCLineFaceRate(int i3, int i2, int i1, int face, Real x, Real kcx,
+                        Real kabsn);
 
 };
 
@@ -166,7 +229,7 @@ public:
 
   // functions
   void Move(Photon *pphot, int ips, int ipe);
-  void UpdateOpacities(Photon *pphot, MonteCarloBlock *pmcb, int ip);
+  Real ComovingShift(Photon *pphot, int ip) override;
   //! the cell in the normal observer's tetrad at the photon, with the fluid's velocity
   //! relative to that observer (mrw.cpp)
   bool MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr);
@@ -187,6 +250,11 @@ public:
   Real StepSize(Photon *pphot, int ip);
   //! the step to the nearest cell face along k, straight-line estimate
   Real FaceStep(Photon *pphot, int ip);
+  // the face FaceStep aimed at: its axis and whether it is the upper one
+  int face_axis_;
+  bool face_up_;
+  //! whether the photon lies across that face of its cell
+  bool AcrossFace(Photon *pphot, int ip) const;
 
   // The metric pair at the point the last RK4 step ended
   Real metric_x[4];

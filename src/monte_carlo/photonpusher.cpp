@@ -13,6 +13,7 @@
 
 // Athena++ headers
 #include "photon.hpp"
+#include "photon_frames.hpp"
 #include "mrw.hpp"
 #include "photonpusher.hpp"
 #include "../mesh/mesh.hpp"
@@ -28,9 +29,11 @@ PhotonPusher::PhotonPusher(MonteCarloBlock *pmcb) {
   pcoord = NULL;
   UserWorkInMove = pmcb->pmy_mc->UserWorkInMove;
   capmove = pmcb->pmy_mc->capmove;
+  dl = 0.;
 
   // MRW acceleration
-  acceleration = pmcb->acceleration;
+  mrw_ = pmcb->mrw;
+  ddmc_ = pmy_mc->ddmc;
   boosts = pmcb->boosts;
   resonance = (pmcb->scattering_meth == SCATRES);
   compton = (pmcb->scattering_meth == SCATCOMP);
@@ -40,10 +43,10 @@ PhotonPusher::PhotonPusher(MonteCarloBlock *pmcb) {
   stretch_taucell_ = pmy_mc->stretch_taucell;
   stretching_ = (stretch_ != 1.);
 
-  mrw_ = pmy_mc->mrw;
+  mrw_tables_ = pmy_mc->mrw_tables;
   mrw_s_pmax_ = HUGE_NUMBER;
-  if (acceleration && !resonance && mrw_ != nullptr && pmy_mc->accel_pmax > 0.)
-    mrw_s_pmax_ = mrw_->SphereFirstPassage(1. - pmy_mc->accel_pmax);
+  if (mrw_ && !resonance && mrw_tables_ != nullptr && pmy_mc->mrw_pmax > 0.)
+    mrw_s_pmax_ = mrw_tables_->SphereFirstPassage(1. - pmy_mc->mrw_pmax);
 }
 
 //----------------------------------------------------------------------------------------
@@ -58,186 +61,6 @@ PhotonPusher::~PhotonPusher() {
 
 void PhotonPusher::Move(Photon *pphot, int ips, int ipe) {
 
-}
-
-// Time-sampling rejection method functions
-// p(t), original function
-Real OriginalFunction(Real t, Real decayRate, Real diffusionTime) {
-  return exp(-(SQR(diffusionTime / t))) * decayRate * exp(-decayRate * t);
-}
-
-// f(t), comparison function
-Real ComparisonFunction(Real t, Real decayRate) {
-  return decayRate * exp(-decayRate * t);
-}
-
-
-//----------------------------------------------------------------------------------------
-//! \fn Real PhotonPusher::SampleEscapeTime(MCRandom *pran, Real decayRate, Real sphereRadius,
-//!                                        Real diffusionTime) {
-//! \brief Sample a photon escape time from a sphere using the rejection method
-Real PhotonPusher::SampleEscapeTime(MCRandom *pran, Real decayRate, Real sphereRadius,
-                                   Real diffusionTime) {
-  Real c = 2.99792458e10;
-  Real lightCrossingTime = sphereRadius / c;
-  Real timeSample;
-
-  bool reject = true;
-  while (reject) {
-    // Sample an area under the comparison function
-    Real areaSample = pran->uniform();
-
-    // Find t for which the area under f(t) to the left of t is equal to areaSample
-    timeSample = - 1. / decayRate * log(exp(-decayRate * lightCrossingTime) - areaSample);
-
-    // Sample a value between 0 and f(timeSample)
-    Real comparisonSample = ComparisonFunction(timeSample, decayRate) * pran->uniform();
-
-    // Reject or accept based on value
-    if (comparisonSample <= OriginalFunction(timeSample, decayRate, diffusionTime)) {
-      reject = false;
-    }
-  }
-  return timeSample;
-}
-
-//----------------------------------------------------------------------------------------
-//! \fn bool PhotonPusher::MRWResonanceAcceleration(Photon *pphot, MCRandom *pran, Real dist,
-//!                                       Real tauacc, int ip)
-//! \brief Accelerate photon diffusion with modified random walk method
-
-void PhotonPusher::MRWResonanceAcceleration(Photon *pphot, MCRandom *pran, Real dist, Real tauacc,
-                                           Real &path_length, Real &k1, Real &k2, Real &k3, int ip) {
-  MonteCarloBlock *pmcb = pmy_mcb;
-  Real r0 = dist;
-
-  // Line constants
-  Real melectron = 9.10938215e-28;
-  Real charge = 4.80320427e-10;
-  Real osc_strength = 0.4164;
-  Real nu0 = 2.468e15;
-  Real c = 2.99792458e10;
-  Real h = 6.62607015e-27;
-  Real kb = 1.380649e-16;
-  Real mass = 1.660538782e-24;
-
-  if (pmcb->topology == MCTOPO_SPHERICAL) {
-
-    // ********* FREQUENCY REDISTRIBUTION *********
-    // Sample outgoing frequency from Dijkstra et al 2006 solution
-    int &i1 = pphot->i1p[ip];
-    int &i2 = pphot->i2p[ip];
-    int &i3 = pphot->i3p[ip];
-
-    // Cell properties
-    Real tgas = pmcb->tgas(i3,i2,i1);
-    Real rho = pmcb->rho(i3,i2,i1);
-
-    // Derived parameters
-    Real vth = sqrt( 2 * kb * tgas / mass);
-    Real doppwidth = nu0 * vth / c;
-    Real lorwidth = 6.265e8/(4.*PI);
-    Real a = lorwidth / doppwidth;
-    Real k = (rho/mass) * PI*charge*charge / (melectron*c) * osc_strength;
-    Real tau0 = k * r0 / sqrt(PI) / doppwidth;
-    //if (a*tau0 > 1.) {
-    //  return false;
-    //}
-
-    // Sample sigma and convert to frequency
-    Real x_s = (pphot->ep[ip] / h - nu0)/doppwidth;
-    Real sigma_s = sqrt(2./3.) * PI/a * std::pow(x_s, 3.)/3.;
-    Real samp_sigma = tau0 * 2./sqrt(PI) * std::atanh(2.*pran->uniform() - 1.) + sigma_s;
-    Real x = std::cbrt(3. * sqrt(3./2.) * a / PI * samp_sigma);
-    Real nu = doppwidth * x + nu0;
-    pphot->ep[ip] = h * nu;
-
-    // ********* POSITION *********
-    // position packet on sphere of radius r0
-    Real mu = 2.*pran->uniform()-1.0;
-
-    // Local angles within the sphere of radius r0
-    Real lsth = sqrt(1.0-mu*mu);
-    Real lphi = 2.*PI*pran->uniform();
-
-    // convert to cartesian
-    // Global simulation angles based on photon position
-    Real cth = cos(pphot->x2p[ip]);
-    Real sth = sqrt(1. - SQR(cth));
-    Real cph = cos(pphot->x3p[ip]);
-    Real sph = sin(pphot->x3p[ip]);
-    Real r = pphot->x1p[ip];
-
-    // Cartesian position before move
-    Real x0 = r * sth * cph;
-    Real y0 = r * sth * sph;
-    Real z0 = r * cth;
-
-    // Cartesian position after move
-    Real x1 = x0 + lsth*cos(lphi) * r0;
-    Real y1 = y0 + lsth*sin(lphi) * r0;
-    Real z1 = z0 + mu * r0;
-
-    // Updated photon position in global spherical polar coordinates
-    pphot->x1p[ip] = sqrt(SQR(x1)+SQR(y1)+SQR(z1));
-    pphot->x2p[ip] = acos(z1 / pphot->x1p[ip]);
-    pphot->x3p[ip] = atan2(y1,x1);
-    if (pphot->x3p[ip] < 0.)
-      pphot->x3p[ip] += 2.*PI;
-
-    // Updated global coordinate angles after the move onto surf of sphere
-    cth = cos(pphot->x2p[ip]);
-    sth = sqrt(1. - SQR(cth));
-    cph = cos(pphot->x3p[ip]);
-    sph = sin(pphot->x3p[ip]);
-
-    // Cartesion displacement direction vectors
-    Real disp = sqrt(SQR(x1-x0)+SQR(y1-y0)+SQR(z1-z0));
-    Real k1cart = (x1 - x0) / disp;
-    Real k2cart = (y1 - y0) / disp;
-    Real k3cart = (z1 - z0) / disp;
-
-    // Spherical polar displacement direction vectors - set vars passed by reference
-    k1 = k1cart * sth * cph + k2cart * sth * sph + k3cart * cth;
-    k2 = k1cart * cth * cph + k2cart * cth * sph - k3cart * sth;
-    k3 = -k1cart * sph + k2cart * cph;
-
-    // ********* DIRECTION *********
-    // Sample outgoing angles to local normal - zero ingoing flux, so must be outward
-    Real sq3 = 2.*sqrt(3.);
-    Real xi = pran->uniform();
-    Real samp_cth = (2./sq3)*(sqrt(-sq3 * xi - 3.*xi + sq3 + 4.) - 1.);
-    Real samp_sth = sqrt(1.0 - samp_cth*samp_cth);
-    Real samp_phi = 2.*PI*pran->uniform();
-
-    // Local cos and sin of phi - positions in sphere of radius r0
-    Real lcph = cos(lphi);
-    Real lsph = sin(lphi);
-
-    // Cartesian direction vectors in local sphere
-    // n = er * samp_cth + etheta * samp_sth * cos(samp_phi) + ephi * samp_sth * sin(samp_phi)
-    Real nx = lsth * lcph * samp_cth + mu * lcph * samp_sth * cos(samp_phi) - lsph * samp_sth * sin(samp_phi);
-    Real ny = lsth * lsph * samp_cth + mu * lsph * samp_sth * cos(samp_phi) + lcph * samp_sth * sin(samp_phi);
-    Real nz = mu * samp_cth - lsth * samp_sth * cos(samp_phi);
-
-    // Global sphpol direction vectors from local cartesian on the sphere
-    pphot->k1p[ip] = nx * sth * cph + ny * sth * sph + nz * cth;
-    pphot->k2p[ip] = nx * cth * cph + ny * cth * sph - nz * sth;
-    pphot->k3p[ip] = -nx * sph + ny * cph;
-
-    // Sample an escape time using the rejection method
-    Real tcoeff = 1.698161839733523; // from McClellan et al 2022, Fig 8
-    Real tdiff = r0 / c * std::pow(a * tau0, 1./3.); // Diffusion timescale
-    Real decayRate = 1./(tcoeff * std::pow(a * tau0, 1./3.)); // Fit for the lowest-order eigenfreq
-    Real timeSample = SampleEscapeTime(pran, decayRate, r0, tdiff);
-    path_length = timeSample * c; // set path length passed by reference
-
-  } else {
-    std::stringstream msg;
-    msg << "### FATAL ERROR in function [PhotonPusher::MRWAcceleration]"
-          <<std::endl<< "Specified coordinate system not implemented for resonance acceleration" <<std::endl;
-    throw std::runtime_error(msg.str().c_str());
-  }
 }
 
 //----------------------------------------------------------------------------------------
@@ -433,35 +256,49 @@ void PhotonPusher::MovePhotonToNextZone(Photon *pphot, MCCoord *pco, MonteCarloB
 
   // Update opacities
   if (pphot->statp[ip] == EVOLVING) {
-    // Opacities need to be calculated using comoving frame energy and then transformed
-    // back to Eulerian frame when Lorentz Transformations are enabled.
-    int &i1 = pphot->i1p[ip];
-    int &i2 = pphot->i2p[ip];
-    int &i3 = pphot->i3p[ip];
     // two_band_decorrelate: the new cell's lines unrelated to the old cell's with this
     // probability, so the band rank is redrawn before the absorption is read
     if (pmy_mcb->table_decorrelate > 0.
         && pmy_mcb->pran->uniform() < pmy_mcb->table_decorrelate)
       pphot->ubp[ip] = pmy_mcb->pran->uniform();
-    if (pmy_mcb->boosts || false) {
-      // Shift photon energy to comoving frame
-      //Real shift = pmy_mcb->LorentzTransformFrequencyShift(pphot,ip);
-      Real shift = pmy_mcb->FrequencyShiftComoving(pphot,ip);
-      pphot->ep[ip] *= shift;
-      // compute opacities in comoving frame
-      pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb,pphot,ip);
-      pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb,pphot,ip);
-      // Shift energy back to Eulerian frame
-      pphot->ep[ip] /= shift;
-      // Shift opacities to Eulerian frame
-      pphot->acp[ip] *= shift;
-      pphot->scp[ip] *= shift;
-    } else {
-      // No distinction between comovinng frame and eulerian frame
-      pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb,pphot,ip);
-      pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb,pphot,ip);
-    }
+    UpdateOpacities(pphot, ip);
   }
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn void PhotonPusher::UpdateOpacities(Photon *pphot, int ip)
+//! \brief the lab-frame opacities of the photon's cell at its energy and direction:
+//!        computed at the comoving energy and shifted to the lab when the frames differ.
+//!        Called at a cell crossing, at every step of the general pusher when the shift
+//!        varies along the path, and wherever the direction changes without a crossing
+//!        (the lattice's return at an interface).
+
+void PhotonPusher::UpdateOpacities(Photon *pphot, int ip) {
+  MonteCarloBlock *pmcb = pmy_mcb;
+  if (!(pmcb->boosts || pmcb->tetrads)) {
+    // the lab frame is the comoving frame
+    pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
+    pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb, pphot, ip);
+    return;
+  }
+  // the opacities at the comoving energy, then the energy and the opacities back to
+  // the lab
+  const Real shift = ComovingShift(pphot, ip);
+  pphot->ep[ip] *= shift;
+  pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
+  pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb, pphot, ip);
+  pphot->ep[ip] /= shift;
+  pphot->acp[ip] *= shift;
+  pphot->scp[ip] *= shift;
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn Real PhotonPusher::ComovingShift(Photon *pphot, int ip)
+//! \brief the factor from the lab energy to the comoving one at the photon's position
+//!        and direction, with the metric evaluated at the photon
+
+Real PhotonPusher::ComovingShift(Photon *pphot, int ip) {
+  return FrequencyShiftComoving(pmy_mcb, pphot, ip);
 }
 
 //----------------------------------------------------------------------------------------

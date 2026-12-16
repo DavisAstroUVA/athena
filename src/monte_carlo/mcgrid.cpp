@@ -485,7 +485,7 @@ void MCGridFile::ValidateStructure() const {
 
   // The file records the coordinate system its run was configured with.  That fixes the
   // grid topology but not the spacetime, and the two names need not match: an
-  // AthenaK-derived snapshot of a Kerr-Schild Cartesian run is labelled "cartesian", with
+  // AthenaK-derived snapshot of a Kerr-Schild Cartesian run is labeled "cartesian", with
   // the spin recorded only in the embedded athinput file, and this module reads it in a
   // gr_user build.  So compare topologies rather than strings, and say nothing when
   // either name implies no topology of its own.

@@ -150,7 +150,7 @@ coefficient of the cell, $x_i=E/kT$ the comoving energy, $\Lambda$ the free-free
 absorption parameter built from the same per-cell prefactor the opacity uses, and the
 table gives $x_f$ at a uniform level and $S$.  The weight is multiplied by $S$; the
 ordinary \key{minweight} roulette applies afterwards as it does everywhere.  Where the
-absorption is not free-free the $\Lambda=0$ slice is used together with the grey factor.
+absorption is not free-free the $\Lambda=0$ slice is used together with the gray factor.
 The scattering count the path implies, $\chi_{\rm sc}ct$, is added to the photon's and
 to the block's \texttt{nmrw\_scat}, which the run report prints beside the steps taken.
 
@@ -199,7 +199,7 @@ Over comoving time $t$ the fluid element moves $\boldsymbol\beta\gamma ct$ in th
 and the cell is fixed in the lab, so the domain plus that displacement has to stay inside
 the cell.  A fraction $f$ of the nearest-face distance $d$ is set aside for advection
 and the rest is the domain.  $f$ is chosen so that the expected diffusion time across
-the domain, $(1-f)^2d^2\chi/2$, carries the centre just the distance set aside,
+the domain, $(1-f)^2d^2\chi/2$, carries the center just the distance set aside,
 $fd=\beta\gamma c\,t$, i.e.\ with $a=\tfrac12\beta\gamma\chi d$,
 \begin{equation}
   f=\frac{(2a+1)-\sqrt{4a+1}}{2a},\qquad f\le\tfrac12,
@@ -339,14 +339,14 @@ In every case the outcome is decided by where the photon actually is.  If it is 
 the walked cell it continues there as an ordinary photon with a fresh optical depth;
 being within the face threshold of a wall, it scatters normally rather than stepping
 again until it has wandered inward.  If it is across a face, its indices move to the
-neighbour, and at a block face the boundary function buffers it to the other rank or
+neighbor, and at a block face the boundary function buffers it to the other rank or
 ends it, exactly as for a photon whose flight crossed the face.  The legacy pushers then
 recompute the opacities in the new cell at the lab energy, as at any crossing, and the
 general pusher's loop refreshes its opacities through the comoving shift on its next
 step and discards its cached metric and connection.  A photon that lands in a
-neighbour whose fluid velocity differs was carried back to the lab with the walked
+neighbor whose fluid velocity differs was carried back to the lab with the walked
 cell's velocity; that is the same inconsistency any photon crossing a face mid-flight
-has, of order the velocity jump between neighbours.
+has, of order the velocity jump between neighbors.
 
 \section{Triggers, thresholds and declines}
 \label{sec:thresholds}

@@ -36,15 +36,16 @@
 //
 // Under the general pusher the lab frame is the normal observer's tetrad at the photon:
 // the cell's coordinate edges are projected into it to make the box, the fluid's
-// four-velocity gives beta and gamma on its legs, the displacement and the elapsed proper
-// time go back to coordinates through its legs (which is where the lapse and the shift
-// enter), and the new direction and energy are carried from the comoving frame to
-// coordinates with the comoving tetrad at the exit point, so the change of redshift and
-// of fluid velocity across the step enters there.  Curvature within the cell is
-// neglected.
+// four-velocity gives beta and gamma in its basis, the displacement and the elapsed
+// proper time go back to coordinates through its basis vectors (which is where the lapse
+// and the shift enter), and the new direction and energy are carried from the comoving
+// frame to coordinates with the comoving tetrad at the exit point, so the change of
+// redshift and of fluid velocity across the step enters there.  Curvature within the cell
+// is neglected.
 
 // C++ headers
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <iostream>
 #include <sstream>
@@ -59,6 +60,7 @@
 #include "montecarlo.hpp"
 #include "mrw.hpp"
 #include "photon.hpp"
+#include "photon_frames.hpp"
 #include "photonpusher.hpp"
 #include "polarization.hpp"
 #include "tetrad.hpp"
@@ -453,7 +455,7 @@ Real PhotonPusher::FaceDistance(Photon *pphot, int ip) {
 //----------------------------------------------------------------------------------------
 //! \fn bool PhotonPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr)
 //! \brief legacy pushers: the cell in its own orthonormal basis, the fluid velocity from
-//!        vel = (gamma, gamma beta^i) on the same legs
+//!        vel = (gamma, gamma beta^i) in the same basis
 
 bool PhotonPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr) {
   CellGeometry(pphot, ip, fr.W, fr.x);
@@ -475,7 +477,7 @@ bool PhotonPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr) {
 //----------------------------------------------------------------------------------------
 //! \fn bool GeneralPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr)
 //! \brief general pusher: the cell's coordinate edges projected into the normal
-//!        observer's tetrad at the photon, the fluid four-velocity on the same legs
+//!        observer's tetrad at the photon, the fluid four-velocity in the same basis
 
 bool GeneralPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr) {
   MonteCarloBlock *pmcb = pmy_mcb;
@@ -503,7 +505,7 @@ bool GeneralPusher::MRWFrame(Photon *pphot, int ip, MRWCellFrame &fr) {
   }
   // the fluid relative to the normal observer; with boosts off this is that observer.
   // In flat spacetime there is no stored four-velocity: vel = (gamma, gamma beta^i) on
-  // the orthonormal legs is carried onto coordinate components with the static tetrad,
+  // the orthonormal basis is carried onto coordinate components with the static tetrad,
   // as ComovingFrame does
   Real u[4], ut[4];
   if (GENERAL_RELATIVITY) {
@@ -551,10 +553,10 @@ bool PhotonPusher::MRWTrigger(Photon *pphot, int ip, Real chi) {
   }
   const Real l = pmcb->l_cgs;
   bool thick;
-  if (pmy_mc->accel_domain == MRW_DOMAIN_SPHERE) {
-    thick = chi*dmin*l > pmy_mc->accel_tau;
+  if (pmy_mc->mrw_domain == MRW_DOMAIN_SPHERE) {
+    thick = chi*dmin*l > pmy_mc->mrw_tau;
   } else {
-    thick = (chi*0.5*wmin*l > pmy_mc->accel_tau) && (chi*dmin*l > pmy_mc->accel_face_tau);
+    thick = (chi*0.5*wmin*l > pmy_mc->mrw_tau) && (chi*dmin*l > pmy_mc->mrw_face_tau);
   }
   if (!thick) return false;
   // The Kompaneets guards that need no frame: the cell's temperature and the photon's
@@ -578,12 +580,12 @@ bool PhotonPusher::MRWTrigger(Photon *pphot, int ip, Real chi) {
 
 bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
   MonteCarloBlock *pmcb = pmy_mcb;
-  const MRWTables *tab = mrw_;
+  const MRWTables *tab = mrw_tables_;
   const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
 
   const Real l_cgs = pmcb->l_cgs;
   const Real c_code = MCConstants::c_cgs / pmcb->vel_cgs;
-  const bool box = (pmy_mc->accel_domain == MRW_DOMAIN_CELL);
+  const bool box = (pmy_mc->mrw_domain == MRW_DOMAIN_CELL);
 
   // the cell as a box in the lab frame, and the fluid's velocity relative to that frame
   MRWCellFrame fr;
@@ -605,11 +607,11 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
     const Real e_lab = pphot->ep[ip];
     if (fr.general && IsPolarized(pmy_mc->polarized))
       CoherencyToScatteringStokes(pmcb, pphot, ip); // sip, before the tensor is dropped
-    pmcb->TransformToComoving(pphot, ip, ip);
+    TransformToComoving(pmcb, pphot, ip, ip);
     if (!fr.general) nufact = pphot->ep[ip]/e_lab;
   }
   auto decline = [&](int why) {
-    if (transformed) pmcb->TransformToCoordinate(pphot, ip, ip);
+    if (transformed) TransformToCoordinate(pmcb, pphot, ip, ip);
     pmcb->nmrw_decline++;
     pmcb->nmrw_declined[why]++;
     return false;
@@ -629,7 +631,7 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
   // Advection: the fluid element moves beta gamma c t_c in the lab over comoving time t_c,
   // and the domain plus that displacement has to stay inside the cell.  A fraction f of
   // the nearest-face distance goes to advection, set so that the expected diffusion time
-  // across that distance, d^2 chi / 2, carries the centre just that far; small for a
+  // across that distance, d^2 chi / 2, carries the center just that far; small for a
   // slow flow, and the step declines when advection would cross the cell before the
   // walk could leave even a small domain.
   Real f = 0.;
@@ -654,11 +656,11 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
       dpmin = std::min(dpmin, std::min(xp[m], Wp[m] - xp[m]));
       wpmin = std::min(wpmin, Wp[m]);
     }
-    if (chi*0.5*wpmin*l_cgs <= pmy_mc->accel_tau
-        || chi*dpmin*l_cgs <= pmy_mc->accel_face_tau) return decline(MRW_DECLINE_THIN);
+    if (chi*0.5*wpmin*l_cgs <= pmy_mc->mrw_tau
+        || chi*dpmin*l_cgs <= pmy_mc->mrw_face_tau) return decline(MRW_DECLINE_THIN);
   } else {
     R0 = (1. - f)*dmin_cm*(1. - kEps);
-    if (chi*R0 <= pmy_mc->accel_tau) return decline(MRW_DECLINE_THIN);
+    if (chi*R0 <= pmy_mc->mrw_tau) return decline(MRW_DECLINE_THIN);
   }
 
   // Compton: temperature, energy and absorption parameter of the cell, and the guards
@@ -718,8 +720,8 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
       }
       return std::exp(0.5*(llo + lhi));
     };
-    if (pmy_mc->accel_pmax > 0.)
-      ct_b = std::min(ct_b, invert(std::log(pmy_mc->accel_pmax), ct_b));
+    if (pmy_mc->mrw_pmax > 0.)
+      ct_b = std::min(ct_b, invert(std::log(pmy_mc->mrw_pmax), ct_b));
     const Real lns_b = (ct_b < 0.5*HUGE_NUMBER) ? lnsurv(ct_b) : -HUGE_NUMBER;
     const Real u = pran->uniform();
     const Real lnu = std::log(std::max(1. - u, 1.e-300));
@@ -752,7 +754,7 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
   } else {
     const Real s_per_ct = PI*PI*D/(R0*R0);
     Real s_b = (ct_b < 0.5*HUGE_NUMBER) ? s_per_ct*ct_b : HUGE_NUMBER;
-    if (pmy_mc->accel_pmax > 0.) s_b = std::min(s_b, mrw_s_pmax_);
+    if (pmy_mc->mrw_pmax > 0.) s_b = std::min(s_b, mrw_s_pmax_);
     const Real f_b = 1. - MRWTables::SphereInside(s_b);
     const Real v = pran->uniform();
     Real s_e, rfac;
@@ -781,7 +783,7 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
     const Real xf = pmy_mc->kgreens->Quantile(xi, y, lam, pran->uniform());
     surv = pmy_mc->kgreens->Survival(xi, y, lam);
     if (pmcb->absorption_opac != ABSFF && pphot->acp[ip] > 0.)
-      surv *= std::exp(-pphot->acp[ip]*ct); // grey absorption that is not free-free
+      surv *= std::exp(-pphot->acp[ip]*ct); // gray absorption that is not free-free
     pphot->ep[ip] = xf*kT;
     pmcb->nmrw_scat += nsig*ct;
   } else {
@@ -842,7 +844,9 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
   dl = gam*ct/l_cgs/fr.lapse;
   pphot->x0p[ip] += dl;
   pphot->dtp[ip] -= dl/c_code;
-  pphot->nscp[ip] += static_cast<int>(std::lround(pphot->scp[ip]*ct));
+  // the column saturates where a dwell of the diffusion lattice may have left it
+  const Real nsc_new = pphot->nscp[ip] + std::round(pphot->scp[ip]*ct);
+  pphot->nscp[ip] = static_cast<int>(std::min(static_cast<Real>(INT_MAX), nsc_new));
   pmcb->nmrw++;
 
   // Back to the lab while the photon still carries the cell it walked in: the legacy
@@ -857,7 +861,7 @@ bool PhotonPusher::MRWStep(Photon *pphot, MCRandom *pran, int ip) {
     pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb, pphot, ip);
     pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb, pphot, ip);
   }
-  if (transformed) pmcb->TransformToCoordinate(pphot, ip, ip);
+  if (transformed) TransformToCoordinate(pmcb, pphot, ip, ip);
   const bool newzone = UpdateZone(pphot, ip);
   if (pphot->statp[ip] != EVOLVING) return true;
   if (newzone && !fr.general) {

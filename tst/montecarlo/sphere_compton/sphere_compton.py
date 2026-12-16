@@ -3,7 +3,7 @@
 """
 Compton scattering in a uniform isothermal sphere against the Kompaneets Green's function.
 
-A point source at the centre of the sphere emits photons of energy x0 = E/kT, which
+A point source at the center of the sphere emits photons of energy x0 = E/kT, which
 Compton scatter on the sphere's thermal electrons until they cross the sphere's surface
 (src/pgen/mc_sphere_isoth.cpp, inputs/mc/athinput.sphere_compton).  Three comparisons are
 made on the escaping photons, each independent of the others:
@@ -264,7 +264,7 @@ def write_athinput(args, filename):
             'absorption': args.absorption, 'temp': f"{temp:.6e}", 'tau': str(args.tau),
             'x0': str(args.x0), 'radius': str(args.radius), 'scattering': args.scattering}
     # the mesh extents follow the radius; with --nx the grid is nx^3 over 2.5 radius,
-    # offset half a cell so the origin is a cell centre, in blocks of nx/2
+    # offset half a cell so the origin is a cell center, in blocks of nx/2
     scale = args.radius/float(read_athinput(template)['radius'])
     if args.nx:
         h = 2.5*args.radius/args.nx
@@ -310,8 +310,18 @@ def write_athinput(args, filename):
             rw_lines += f"face_tau = {args.accel_face_tau}\n"
         if line.startswith('<problem>') and rw_lines:
             line = "<randomwalk>\n" + rw_lines + "\n" + line
+        if line.startswith('<problem>') and args.ddmc:
+            # the discrete diffusion keys have their own block, written before <problem>
+            ddmc_lines = (f"<ddmc>\nenable = true\ntau = {args.ddmc_tau}\n"
+                          f"emergence = {args.emergence}\nreport = true\n")
+            if args.kgreens:
+                ddmc_lines += f"kgreens_file = {args.kgreens}\n"
+            if args.albedo_min > 0.:
+                ddmc_lines += f"albedo_min = {args.albedo_min}\n"
+            line = ddmc_lines + "\n" + line
         if block == 'problem' and line.startswith('heabund') and args.beta:
-            line += f"velocity = {args.beta}    # fluid velocity along z, in units of c\n"
+            line += f"velocity = {args.beta}    # fluid velocity in units of c\n"
+            line += f"velocity_profile = {args.profile}\n"
         out.append(line)
     with open(filename, 'w') as f:
         f.writelines(out)
@@ -340,12 +350,25 @@ def parse_args(argv=None):
     ap.add_argument('--accel-report', action='store_true',
                     help='print the scatterings-by-cell-depth histogram')
     ap.add_argument('--kgreens', default=None, help='Kompaneets table binary')
+    ap.add_argument('--ddmc', action='store_true',
+                    help='turn the discrete diffusion lattice on (<ddmc> enable); compare '
+                         'against an analog run with --compare-to')
+    ap.add_argument('--ddmc-tau', type=float, default=3.,
+                    help='cell depth above which a cell is a diffusion cell')
+    ap.add_argument('--albedo-min', type=float, default=0.,
+                    help='<ddmc> albedo_min: a photon whose albedo at its energy in the '
+                         'cell is below it stays a transport photon')
+    ap.add_argument('--emergence', default='asymptotic', choices=['asymptotic', 'isotropic'],
+                    help='direction distribution of a walker emerging as a photon')
     ap.add_argument('--general-pusher', action='store_true',
                     help='integrate with the general pusher (flat spacetime here)')
     ap.add_argument('--stepsize', type=float, default=0.02,
                     help='general pusher step as a fraction of the cell crossing')
     ap.add_argument('--beta', type=float, default=0.,
-                    help='uniform fluid velocity along z in units of c, with boosts on')
+                    help='fluid velocity in units of c, with boosts on: along z (uniform) '
+                         'or at the surface of a homologous expansion (homologous)')
+    ap.add_argument('--profile', default='uniform', choices=['uniform', 'homologous'],
+                    help='velocity profile of the moving sphere')
     ap.add_argument('--compare-to', default=None,
                     help='another run directory: compare the escapers of the two runs '
                          'directly (spectrum, escape path, weight), for a moving medium '
@@ -385,8 +408,8 @@ def main(args):
         files = sorted(glob.glob(os.path.join(args.workdir, 'sphcomp.out1.*.list')))
         params = read_athinput(deck)
         for line in open(os.path.join(args.workdir, 'athena.log')):
-            if line.startswith(('random walk', 'photons transported', 'wall time used',
-                                'ntot:', 'scatterings by cell')):
+            if line.startswith(('random walk', 'discrete diffusion', 'photons transported',
+                                'wall time used', 'ntot:', 'scatterings by cell')):
                 print('   ', line.rstrip())
     else:
         if not args.lists or not args.athinput:

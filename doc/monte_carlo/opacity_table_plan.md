@@ -177,7 +177,7 @@ Findings that the port has to settle, not just move:
   follow the fluid. The module builds them in `SetupBlockFromFluid`, with the rest of
   the fluid-derived arrays, which also makes the per-lid arrays and the load-balancing
   refusal in the readers go away.
-- **F4. Ionization.** The readers' `GetNel` set n_e to zero where the grey Rosseland
+- **F4. Ionization.** The readers' `GetNel` set n_e to zero where the gray Rosseland
   mean fell below 0.34 and T < 1e5 K, else to full ionization: a step. The `_nfree`
   table gives N_free(T, rho) continuously; with it n_e = rho N_free / (Abar m_u) with
   Abar from its header. The step was removed on 2026-10-22 with the hooks; without
@@ -211,7 +211,7 @@ Findings that the port has to settle, not just move:
   owned by `MonteCarlo`. Holds the group edges (nfre+1, the top edge continued
   geometrically as the tables assume), the T and rho grids, `uniform_t`/`uniform_rho`
   flags set by checking the log spacing to 1e-6, kappa_P (nfre, nT, nrho), kappa_R
-  (same), the grey means, and N_free (nT, nrho) with Abar if an `nfree_file` is given.
+  (same), the gray means, and N_free (nT, nrho) with Abar if an `nfree_file` is given.
   Methods: `Locate(T, rho, idx, wgt, on_grid)` (O(1) on a uniform axis, bisection
   otherwise; clamps and reports off-grid), `Planck(g, idx, wgt)` and `Rosseland(...)`
   (log-log bilinear, linear where a corner is non-positive, as `mc_readhdf*` do now),
@@ -281,7 +281,7 @@ two paths agree to round-off at the nodes and to the interpolation error between
 
 Per cell and group at build time, from the interpolated kappa_P,g and kappa_R,g and the
 scattering the code will actually use in that cell, s_g = sigma(E_g, T) n_e / rho
-(Thomson, or the thermal Klein-Nishina table of `ComptonOpacity` at the group centre):
+(Thomson, or the thermal Klein-Nishina table of `ComptonOpacity` at the group center):
 the closed-form solve of the handoff Section 4 (ported from `tops_regrid.two_band`,
 checked on the moments). Stored per cell: w_g, kappa_h,g, kappa_l,g (three Reals per
 group; single-band cells store w = 1 and kappa_P twice).
@@ -492,7 +492,7 @@ and group 24 (1 to 1.3 keV) two thirds as much.  That is the trapezoid between n
 spreading a strong group's value over the interval below it, the misreading Section 2
 describes, and the doubled scatterings follow from the same smearing of the
 absorption: a photon in a weak group next to a strong one sees under edge an opacity
-raised by the neighbour, and under mean the group's own.  The edge reading is kept for
+raised by the neighbor, and under mean the group's own.  The edge reading is kept for
 continuity only; the differences in the published TDE spectra below 10 eV and around
 the 1 keV edge are of this size.
 
@@ -505,12 +505,12 @@ temperature, the 2e4 to 2e5 K bins fall from 381,000 to 36,500 samples at the sa
 summed weight (7.5e59 against 7.7e59).  They are the samples born in the low-density
 outflow, where the old table is gray (3,025 of its 6,900 rows, every density below
 the TOPS edge, 1e-16 g/cm^3 at 8e4 K and 4e-13 at 1e6 K, the cells TOPS fills with its
-grey mean) and `table_gray = freefree` makes free-free, which is transparent there
+gray mean) and `table_gray = freefree` makes free-free, which is transparent there
 (1e-10 cm^2/g at 8e4 K and 1e-16 g/cm^3), while the regridded table extrapolates the
 TOPS absorption below the edge as a power law in density and gives the same cells
 whole-table opacities (1.9 cm^2/g in the 0.1 keV group at that point).  So the two
 tables differ not in their reading but in what they say about the outflow, and the
-difference is a modelling choice the opacity_table README already flags: below the
+difference is a modeling choice the opacity_table README already flags: below the
 edge the extrapolation is uncertain by 0.1 to 0.5 dex per dex of extrapolation below
 1e7 K, and the test covers only the first two decades.  The published TDE runs had the
 outflow transparent to absorption; the regridded table makes it absorbing, which costs
@@ -523,7 +523,7 @@ the way to see where a table change acts.
 R4 (R3 with `table_ne = true` and `tops_rossabs_nfree.txt`): escapers 70,560 against
 70,140, scatterings per sample 901 against 917, luminosity 1.03 +- 0.14 of R3's, the
 bands within their scatter except 10 to 30 eV at 0.72 +- 0.07; the electron density
-from the table replaces the readers' step (none below 1e5 K and a grey Rosseland mean
+from the table replaces the readers' step (none below 1e5 K and a gray Rosseland mean
 of 0.34, full ionization elsewhere) and matters little on this snapshot.  Cost and
 memory as R3.
 
@@ -615,7 +615,7 @@ decorrelated run is still 2.09 +- 0.03 at 30 to 100 eV and 3.5 +- 0.4 at 0.1 to
 0.3 keV but 0.97 at 10 to 30 eV, so the gain at 30 to 300 eV is within-cell escape and
 survives the cell-to-cell question, and the 10 to 30 eV light, which crosses many
 cells, does not.  The within-cell expansion opacity under the outflow's shear is
-modelled by neither run; it is deferred indefinitely (C5).  Peak memory per rank: 620 MB
+modeled by neither run; it is deferred indefinitely (C5).  Peak memory per rank: 620 MB
 two-band, 920 one-band, 2.8 GB decorrelated, which does not follow the escaper count
 and is unexplained.
 
@@ -716,7 +716,7 @@ group-change rule is right. The points below are what it leaves out or gets at r
   bremsstrahlung tail above 10 keV; below 1 eV nothing is added.
 - **Biased sampling.** The escape table on `nescape = nfre` groups and the energy-group
   draw carry over unchanged; the per-band weights do not interact with the window.
-- **MRW.** The step's free-free survival assumes the grey exp(-alpha c t) with
+- **MRW.** The step's free-free survival assumes the gray exp(-alpha c t) with
   coherent scattering and the Kompaneets table's lambda with Compton; with table
   absorption alpha is the group's (or the band's) value at the photon's energy, which
   the step reads through `AbsorptionOpacity` as now. Under two-band the walk is in one

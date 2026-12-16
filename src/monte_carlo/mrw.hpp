@@ -11,7 +11,7 @@
 //
 // Two diffusion domains, both dimensionless so that one table serves every cell:
 //
-//   sphere   a point source at the centre of an absorbing sphere of radius R_0, in the
+//   sphere   a point source at the center of an absorbing sphere of radius R_0, in the
 //            time s = pi^2 D c t / R_0^2: the first-passage CDF F(s) = 1 - P(s),
 //            P(s) = 2 sum (-1)^(n+1) exp(-n^2 s), and the radius of a walker still
 //            inside at s, p(rho | s) ~ rho sum n sin(n pi rho) exp(-n^2 s).

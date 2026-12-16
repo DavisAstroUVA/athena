@@ -111,16 +111,16 @@ void ConstructTetrad(Real ucon[4], Real gcov[4][4],
 //! \brief the energy of kcon as measured by an observer with four-velocity ucon
 //
 // This is the time component that ConstructTetrad(ucon,...) followed by
-// CoordinateToTetrad would produce, obtained without building the other three legs.
-// Row zero of the covariant tetrad is fixed entirely by ucon: ConstructTetrad sets
-// econ[0] = ucon/sqrt(|ucon.ucon|), lowers it, and flips the sign, so
+// CoordinateToTetrad would produce, obtained without building the other three basis
+// vectors. Row zero of the covariant tetrad is fixed entirely by ucon: ConstructTetrad
+// sets econ[0] = ucon/sqrt(|ucon.ucon|), lowers it, and flips the sign, so
 //
 //     ecov[0][mu] = -u_mu / sqrt(|u.u|)   and   k^(0) = -u_mu k^mu / sqrt(|u.u|).
 //
-// The Gram-Schmidt orthogonalization of legs 1-3 costs roughly ten metric contractions
-// and four square roots and does not enter the answer, which matters because the callers
-// that only want an energy -- the opacity frequency shift above all -- sit in the inner
-// loop of the general pusher.
+// The Gram-Schmidt orthogonalization of basis vectors 1-3 costs roughly ten metric
+// contractions and four square roots and does not enter the answer, which matters because
+// the callers that only want an energy -- the opacity frequency shift above all -- sit in
+// the inner loop of the general pusher.
 //
 // The normalization is now a no-op for the Monte Carlo's own callers and is kept for
 // generality only.  It used to do real work: a four-velocity was assembled and normalized

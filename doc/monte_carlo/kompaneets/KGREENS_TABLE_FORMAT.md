@@ -10,12 +10,12 @@ output to float32 round-off; see *Verifying a port* at the end.
 A photon of initial energy `xi = h nu / kT` spends a Compton parameter `y`
 in a uniform, isothermal region. Here `y = theta * tau_path`, where
 `theta = kT / m_e c^2` and `tau_path` is the Thomson optical path length
-travelled. The photon may also be absorbed by an energy-dependent opacity
+traveled. The photon may also be absorbed by an energy-dependent opacity
 
     kappa_abs / kappa_es = theta * lam * a(x)
 
 with `a(x)` the free-free shape (Gaunt factor 1, stimulated emission included,
-normalised to a(1) = 1):
+normalized to a(1) = 1):
 
     a(x) = (1 - exp(-x)) / x^3 / (1 - exp(-1))
 
@@ -200,7 +200,7 @@ mode), so extrapolate from the last two table points:
 
 In the old `compton_greens.get_nx_spec` convention, where `t` is the
 dimensionless escape time of the sphere,
-`y = t * 3 tau^2 theta / pi^2` for a point source at the centre.
+`y = t * 3 tau^2 theta / pi^2` for a point source at the center.
 
 ## 5. Accuracy (current tables)
 

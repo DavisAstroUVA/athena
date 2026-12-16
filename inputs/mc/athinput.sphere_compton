@@ -1,6 +1,6 @@
 <comment>
 problem   = Compton scattering in a uniform isothermal sphere: a point source at the
-            centre, the escaping photons binned against the Kompaneets Green's function
+            center, the escaping photons binned against the Kompaneets Green's function
             (tst/montecarlo/sphere_compton).  Set absorption = freefree for the absorbed
             case; theta = kT/m_e c^2 = 2e-3 at this temperature.
 configure = --prob=mc_sphere_isoth -mc -mpi -hdf5
@@ -55,5 +55,5 @@ temp     = 1.1865e7    # K; theta = 2e-3
 tau      = 15.         # Thomson optical depth of the sphere
 x0       = 1.          # photon energy at birth in kT
 radius   = 1.e10       # cm
-srcdist  = false       # point source at the centre
+srcdist  = false       # point source at the center
 heabund  = 0.09

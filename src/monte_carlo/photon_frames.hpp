@@ -34,10 +34,27 @@ class Photon;
 //! coordinate metric. In GR the four-velocity comes from FluidFourVelocity, in
 //! flat spacetime it is vel carried onto coordinate components by the static tetrad. 
 //!
-//! econ and ecov are indexed [tetrad leg][coordinate component], for CoordinateToTetrad,
-//! TetradToCoordinate, PolarizationToTetrad and PolarizationToCoord.
+//! econ and ecov are indexed [tetrad basis vector][coordinate component], for
+//! CoordinateToTetrad, TetradToCoordinate, PolarizationToTetrad and PolarizationToCoord.
 void ComovingFrame(MonteCarloBlock *pmcb, Photon *pphot, int ip,
                    Real econ[4][4], Real ecov[4][4]);
+
+//----------------------------------------------------------------------------------------
+//! \brief the transforms of a photon between the coordinate frame and the comoving frame
+//!
+//! TransformToComoving carries wavevector, energy and the lab opacities of photons ips to
+//! ipe into the comoving frame of the fluid in their cells, and TransformToCoordinate is
+//! its inverse; the scattering routines work between the two.  FrequencyShiftComoving
+//! returns the energy ratio alone and changes nothing; the second form takes the metric
+//! pair at the photon from a caller that has it (the general pusher's step), the first
+//! evaluates it.  In general relativity all three use the fluid four-velocity rebuilt at
+//! the photon (FluidFourVelocity); in flat spacetime the legacy pushers use the cell's
+//! boost matrices and the general pusher the frame ComovingFrame defines.
+void TransformToComoving(MonteCarloBlock *pmcb, Photon *pphot, int ips, int ipe);
+void TransformToCoordinate(MonteCarloBlock *pmcb, Photon *pphot, int ips, int ipe);
+Real FrequencyShiftComoving(MonteCarloBlock *pmcb, Photon *pphot, int ip);
+Real FrequencyShiftComoving(MonteCarloBlock *pmcb, Photon *pphot, int ip,
+                            const Real gcov[4][4], const Real gcon[4][4]);
 
 //! \brief the frames radiation moments can be reported in.
 //!

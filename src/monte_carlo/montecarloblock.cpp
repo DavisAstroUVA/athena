@@ -71,6 +71,10 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
   lb_time = 0.0;
   lb_nstep = 0;
   lb_pending = 0.0;
+  // photons emitted and still to emit this transport; a problem generator that supplies
+  // its own emission sets nphremain and counts through nphrun from zero
+  nphrun = 0;
+  nphremain = 0;
 
   // Initialize scat_pend_* to empty state
   scat_pend_sum_ = 0.0;
@@ -85,7 +89,7 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
   curved_metric = pmy_mc->curved_metric;
   boosts = pmy_mc->boosts;
   coupled = pmy_mc->coupled;
-  acceleration = pmy_mc->acceleration;
+  mrw = pmy_mc->mrw;
   // set in mcoutput if output requested
   mom_flag_lab = pmy_mc->pmcout->mom_flag_lab;
   mom_flag_com = pmy_mc->pmcout->mom_flag_com;
@@ -203,15 +207,7 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
       Scatter = ScatterThomsonUnpolarized;
     coherent_scattering = true;
   } else if (scattering_meth == SCATCOMP) {
-    int comptonio = pin->GetOrAddInteger("montecarlo","comptonio",1);
-    if (pmy_block->gid == 0) {
-      if (comptonio > 0)
-        std::cout << "Creating table for Compton cross section." << std::endl;
-      else
-        std::cout << "Reading in table for Compton cross section." << std::endl;
-    }
-    // Builds at most once per process, not once per block; see the note on the function.
-    GenerateComptonTable(comptonio);
+    // the cross-section table was built by the MonteCarlo constructor
     ScatteringOpacity = ComptonOpacity;
     if (IsPolarized(pmy_mc->polarized)) {
       Scatter = ScatterComptonPolarized;
@@ -388,10 +384,10 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
   //     still normalized anywhere in it and there is nothing to reconstruct.  Consumers
   //     divide by vel(...,0) to recover beta^i.
   //
-  //   general relativity -- uprim holds the primitive uu^i and there is no stored
-  //     four-velocity at all.  FluidFourVelocity assembles one on demand at whatever
-  //     point it is asked about, which is the only way to get u.u = -1 where the vector
-  //     is used rather than only where it was built.
+  //   general relativity -- uprim holds the coordinate spatial four-velocity u^i of
+  //     the cell's center and no u^t.  FluidFourVelocity completes the four-velocity
+  //     on demand at whatever point it is asked about, which is the only way to get
+  //     u.u = -1 where the vector is used rather than only where it was built.
   if (GENERAL_RELATIVITY) {
     uprim.NewAthenaArray(ncells3,ncells2,ncells1,3);
   } else if (boosts || IsPolarized(pmy_mc->polarized) || pmy_mc->general_pusher_flag) {
@@ -490,7 +486,27 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
   nmrw_scat = 0.;
   for (int b=0; b<NSCATBINS; ++b) scat_tau_hist[b] = 0;
   for (int b=0; b<NMRWDECLINE; ++b) nmrw_declined[b] = 0;
-  if (acceleration) {
+  for (int b=0; b<NDDMCCOUNT; ++b) nddmc[b] = 0;
+  nddmc_scat = 0.;
+  nddmc_cells = 0;
+  nddmc_cells_jump = 0;
+  nddmc_nodes = 0;
+  nddmc_core_partial = 0;
+  ddmc_core_edge_sum = 0.;
+  // the mask is built with the report alone too, so a run can count the lattice's reach
+  if (pmy_mc->ddmc || pmy_mc->ddmc_report) {
+    ddmc_cell.NewAthenaArray(ncells3,ncells2,ncells1);
+    ddmc_rate.NewAthenaArray(pmy_mc->general_pusher_flag ? DDMC_NRATE : DDMC_NRATE_LEGACY,
+                             ncells3,ncells2,ncells1);
+    ddmc_jump.NewAthenaArray(ncells3,ncells2,ncells1);
+    if (pmy_mc->ddmc_line != DDMC_LINE_NONE) {
+      ddmc_line_k.NewAthenaArray(pmy_mc->ddmc_line_nbin+2,ncells3,ncells2,ncells1);
+      ddmc_line_edge.NewAthenaArray(ncells3,ncells2,ncells1);
+      ddmc_line_xc.NewAthenaArray(ncells3,ncells2,ncells1);
+    }
+  }
+  // the generator's cell mask serves the DDMC lattice as it serves the random walk
+  if (mrw || pmy_mc->ddmc) {
     accel_mask.NewAthenaArray(ncells3,ncells2,ncells1);
     for (int n=0; n<accel_mask.GetSize(); ++n) accel_mask(n) = 1;
   }
@@ -571,6 +587,12 @@ MonteCarloBlock::~MonteCarloBlock() {
   if (importance.GetSize() > 0) importance.DeleteAthenaArray();
   if (escape_prob.GetSize() > 0) escape_prob.DeleteAthenaArray();
   if (accel_mask.GetSize() > 0) accel_mask.DeleteAthenaArray();
+  ddmc_cell.DeleteAthenaArray();
+  ddmc_rate.DeleteAthenaArray();
+  ddmc_jump.DeleteAthenaArray();
+  ddmc_line_k.DeleteAthenaArray();
+  ddmc_line_edge.DeleteAthenaArray();
+  ddmc_line_xc.DeleteAthenaArray();
   if (tab_mask.GetSize() > 0) tab_mask.DeleteAthenaArray();
   if (tab_emis_tot.GetSize() > 0) tab_emis_tot.DeleteAthenaArray();
   if (tab_abs.GetSize() > 0) tab_abs.DeleteAthenaArray();
@@ -776,7 +798,6 @@ void MonteCarloBlock::RayTracePhotonsOnBlock(int etype) {
   Real const to_eulr = -1.0;
   int nbuf = 0;
 
-  printf("remain: %lld \n",static_cast<long long>(nphremain));
   // Emit photons to replace those that left meshblock or were terminated
   // Limit ntodo to number of remaining photons on block
   int ntodo = static_cast<int>(std::min<int64_t>(nphremain, loop_max_size));
@@ -895,7 +916,7 @@ void MonteCarloBlock::TransferPhotonsOnBlock(int etype) {
         for (int ip = nold; ip < pphot->nphot; ip++)
           ScatteringStokesToCoherency(this, pphot, ip);
       }
-      TransformToCoordinate(pphot,nold,pphot->nphot-1);
+      TransformToCoordinate(this, pphot, nold, pphot->nphot-1);
     }
     if (window) {
       for (int ip = nold; ip < pphot->nphot; ip++) {
@@ -928,6 +949,9 @@ void MonteCarloBlock::TransferPhotonsOnBlock(int etype) {
   // perform all absorption and scattering related tasks for all samples; copies the
   // weight window appends are reached by the same loop
   for (int ip=0; ip<pphot->nphot; ip++) {
+    // a walker stopped by the cycle's budget stays as it is; its absorption
+    // acted over its dwells and it does not scatter
+    if (pmy_mc->ddmc && pphot->ddmcp[ip] != 0) continue;
     if (window && pphot->statp[ip] == EVOLVING) WeightWindow(pphot,ip);
     // record initial weight and direction
     Real weight0 = pphot->wp[ip];
@@ -959,20 +983,28 @@ void MonteCarloBlock::TransferPhotonsOnBlock(int etype) {
       // is nothing to transform.
       const bool comoving = (boosts || tetrads);
       if (comoving) {
-        TransformToComoving(pphot,ip,ip);
+        TransformToComoving(this, pphot, ip, ip);
       } else if (IsPolarized(pmy_mc->polarized)) {
         ToScatteringBasis(this, pphot, ip);
       }
       // Convert coherency tensor to Stokes parameters for scattering (if needed)
       if (IsPolarized(pmy_mc->polarized)) CoherencyToScatteringStokes(this, pphot, ip);
+      // the comoving energy before the scattering, for the frequency lattice's entry test
+      const Real e_com0 = pphot->ep[ip];
       // call scattering function and update counters
       Scatter(this,pphot,ip,ip);
       if (IsPolarized(pmy_mc->polarized)) ScatteringStokesToCoherency(this, pphot, ip);
       if (!comoving && IsPolarized(pmy_mc->polarized))
         FromScatteringBasis(this, pphot, ip);
+      // a scattering in a diffusion cell may have carried the photon into a node bin of
+      // the frequency lattice: admitted or reflected here, converted at its next flight
+      if (pmy_mc->ddmc && pmy_mc->ddmc_line != DDMC_LINE_NONE
+          && ddmc_cell(pphot->i3p[ip],pphot->i2p[ip],pphot->i1p[ip]) != 0)
+        DDMCLineEntry(pphot, ip, e_com0);
       nscat++;
-      pphot->nscp[ip]++;
-      if (pmy_mc->accel_report) BinScatteringDepth(pphot,ip);
+      // the column saturates where a dwell of the diffusion lattice may have left it
+      if (pphot->nscp[ip] < std::numeric_limits<int>::max()) pphot->nscp[ip]++;
+      if (pmy_mc->mrw_report || pmy_mc->ddmc_report) BinScatteringDepth(pphot,ip);
       // Scattering starts a new free flight
       pphot->nmvp[ip] = 0;
       pphot->strp[ip] = 0.;
@@ -1001,7 +1033,7 @@ void MonteCarloBlock::TransferPhotonsOnBlock(int etype) {
       }
       // Lorentz transform to Eulerian frame and shift opacities
       if (boosts || tetrads) {
-        TransformToCoordinate(pphot,ip,ip);
+        TransformToCoordinate(this, pphot, ip, ip);
       }
     } // status == evolving
       // Update moments that compute radiation force and net heating/cooling
@@ -1078,11 +1110,10 @@ void MonteCarloBlock::CoupleMonteCarloToFluid(Real dt) {
             rf2 += srcrate(t,MCRF2,k,j,i);
             rf3 += srcrate(t,MCRF3,k,j,i);
           }
-          const Real rho = pmb->phydro->u(IDN,k,j,i);
           pmb->phydro->u(IEN,k,j,i) += dt * edot_cgs_inv * rs0;
-          pmb->phydro->u(IM1,k,j,i) += dt * pdot_cgs_inv * rf1 * rho;
-          pmb->phydro->u(IM2,k,j,i) += dt * pdot_cgs_inv * rf2 * rho;
-          pmb->phydro->u(IM3,k,j,i) += dt * pdot_cgs_inv * rf3 * rho;
+          pmb->phydro->u(IM1,k,j,i) += dt * pdot_cgs_inv * rf1;
+          pmb->phydro->u(IM2,k,j,i) += dt * pdot_cgs_inv * rf2;
+          pmb->phydro->u(IM3,k,j,i) += dt * pdot_cgs_inv * rf3;
         }
       }
     }
@@ -1096,12 +1127,9 @@ void MonteCarloBlock::CoupleMonteCarloToFluid(Real dt) {
 #pragma omp simd
         for (int i=pmb->is; i<=pmb->ie; ++i) {
           pmb->phydro->u(IEN,k,j,i) += dt * edot_cgs_inv * sourceterms(MCRS0,k,j,i);
-          pmb->phydro->u(IM1,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF1,k,j,i)
-                                          * pmb->phydro->u(IDN,k,j,i);
-          pmb->phydro->u(IM2,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF2,k,j,i)
-                                          * pmb->phydro->u(IDN,k,j,i);
-          pmb->phydro->u(IM3,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF3,k,j,i)
-                                          * pmb->phydro->u(IDN,k,j,i);
+          pmb->phydro->u(IM1,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF1,k,j,i);
+          pmb->phydro->u(IM2,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF2,k,j,i);
+          pmb->phydro->u(IM3,k,j,i) += dt * pdot_cgs_inv * sourceterms(MCRF3,k,j,i);
         }
       }
   }
@@ -1298,7 +1326,7 @@ void MonteCarloBlock::UpdateMoments(Photon *pphot, Real dl, int ip) {
       // Only the comoving energy is needed so FrequencyShiftComoving
       // rebuilds the fluid four-velocity at the photon and contracts it with k locally,
       // in contrast to the cell-center projection used for other moments.
-      Real shift = FrequencyShiftComoving(pphot, ip);
+      Real shift = FrequencyShiftComoving(this, pphot, ip);
       e_scat = pphot->ep[ip] * shift;
       weight_scat = wp * e_scat * dl * shift / c_cgs;
     } else {
@@ -1381,14 +1409,11 @@ void MonteCarloBlock::UpdateMoments(Photon *pphot, Real dl, int ip) {
     force_pend_sum_[2] += f3;
 
     if (pmy_mc->absorption_method[pphot->type[ip]] == ABSTAU) {
-        Real threshold = 3.28808816e+15 * MCConstants::h_cgs;
-        // Update soucterms for ionizing radiation
-        if (pphot->ep[ip] > threshold) {
-          Real weight = pphot->wp[ip] * dl * abs_coef;
-          Real heat = weight * (pphot->ep[ip] - threshold);
-          sourceterms(MCRS0,i3,i2,i1) += heat;
-          sourceterms(MCNABS,i3,i2,i1) += weight;
-        }
+      // Track-length estimators of the absorption along the step: the photons absorbed
+      // and the energy they carry.
+      const Real nabs = pphot->wp[ip] * dl * abs_coef;
+      sourceterms(MCRS0,i3,i2,i1) += nabs * pphot->ep[ip];
+      sourceterms(MCNABS,i3,i2,i1) += nabs;
     }
   }
 
@@ -1396,126 +1421,6 @@ void MonteCarloBlock::UpdateMoments(Photon *pphot, Real dl, int ip) {
 }
 
 //----------------------------------------------------------------------------------------
-//! \fn void MonteCarloBlock::UpdateMomentsAcceleration(Photon *pphot, Real dl, Real pl,
-//        Real k1, Real k2, Real k3,Real etau, int ip)
-//! \brief add contribution to radiation moments in current cell for acceleration
-
-void MonteCarloBlock::UpdateMomentsAcceleration(Photon *pphot, Real dl, Real pl, Real k1,
-                                                Real k2, Real k3, Real etau, int ip) {
-
-  int type = pphot->type[ip];
-  const Real c_cgs = 2.99792458e10;;
-  Real k1p = pphot->k1p[ip];
-  Real k2p = pphot->k2p[ip];
-  Real k3p = pphot->k3p[ip];
-
-  // Normalize k vector if using general pusher in spherical polar coords.
-  // See UpdateSourceTerms: keyed on the metric, not the topology, because r and
-  // r sin(theta) are the flat orthonormalization factors.
-
-  if ((coord_system == MCCOORD_SPHERICAL_POLAR) && (pphot->general_pusher_flag)) {
-    k2p *= pphot->x1p[ip];
-    k3p *= pphot->x1p[ip] * sin(pphot->x2p[ip]);
-  }
-
-  // Start from the Eulerian values so that every path below leaves all four defined.
-  // The comoving branch used to assign abs_coef, sct_coef and step only inside
-  // if (beta2 > 0.), with no else, so a cell with a fluid exactly at rest fell through
-  // and leff = (1.-etau)/abs_coef read uninitialized stack.
-  Real energy = pphot->ep[ip];
-  Real abs_coef = pphot->acp[ip];
-  Real sct_coef = pphot->scp[ip];
-  Real step = dl;
-  // BCM: Comoving moments currently do not work with code acceleration
-  if (mom_flag_com) {
-    // boost relevant quanitities to comoving frame
-    int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
-    // vel holds a four-velocity, so the three-velocity needs the u^0 division -- the
-    // same convention GetDopplerFactor() uses.
-    Real beta[3];
-    for (int i=0; i<3; ++i) {
-      beta[i] = vel(i3,i2,i1,i+1)/vel(i3,i2,i1,0);
-    }
-    Real beta2= SQR(beta[0]) + SQR(beta[1]) + SQR(beta[2]);
-
-    if(beta2 > 0.) {
-      Real gamma = 1. / sqrt(1. - beta2); // assumes v^2 < c^2 checked elsewhere
-      Real bdk = k1p * beta[0] + k2p * beta[1] + k3p * beta[2];
-      Real gonembdk = gamma * (1. - bdk);
-      Real aber = gamma*(1.-gamma*bdk/(gamma+1.));
-
-      energy *= gonembdk;
-      k1p = (k1p - aber * beta[0]) / gonembdk;
-      k2p = (k2p - aber * beta[1]) / gonembdk;
-      k3p = (k3p - aber * beta[2]) / gonembdk;
-      abs_coef = pphot->acp[ip] / gonembdk;
-      sct_coef = pphot->scp[ip] / gonembdk;
-      step = dl * gonembdk;
-    }
-  }
-  // Account for attenuation along ray
-  Real leff;
-  if (fabs(1.-etau) < TINY_NUMBER) {
-    leff = step;
-  } else {
-    leff = (1.-etau)/abs_coef;
-  }
-
-  // Weight moments by time spent in domain
-
-  Real weight = pphot->wp[ip] * energy * leff / c_cgs;
-  Real path_weight = weight * (pl / dl);
-
-  if ((std::isinf(weight)) || (std::isnan(weight))) {
-    pphot->statp[ip] = DESTROYED;
-    if (pmy_mc->verbose) {
-      pphot->PrintPhoton("Warning: Nan/Inf encountered in UpdateMoments(),"
-                         " photon destroyed",ip);
-    }
-  } else {
-    // Higher order moments are weighted by displacement direction vector k
-    Real weight1 = weight * k1;
-    Real weight2 = weight * k2;
-    Real weight3 = weight * k3;
-
-    int i = pphot->i1p[ip];
-    int j = pphot->i2p[ip];
-    int k = pphot->i3p[ip];
-
-    if (mom_flag_lab) {
-      // Add contribution to corresponding moments
-      // Energy density
-      moments(type,MCIER,k,j,i) += path_weight;
-      // Flux
-      moments(type,MCIFR1,k,j,i) += weight1 * c_cgs;
-      moments(type,MCIFR2,k,j,i) += weight2 * c_cgs;
-      moments(type,MCIFR3,k,j,i) += weight3 * c_cgs;
-      // Radiation Pressure
-      Real weightp = weight1 * k1p;
-      moments(type,MCIPR11,k,j,i) += weightp;
-      weightp = weight2 * k2p;
-      moments(type,MCIPR22,k,j,i) += weightp;
-      weightp = weight3 * k3p;
-      moments(type,MCIPR33,k,j,i) += weightp;
-      weightp = weight1 * k2p;
-      moments(type,MCIPR12,k,j,i) += weightp;
-      weightp = weight1 * k3p;
-      moments(type,MCIPR13,k,j,i)  += weightp;
-      weightp = weight2 * k3p;
-      moments(type,MCIPR23,k,j,i) += weightp;
-    }
-
-    if (call_srcterms) {
-      // Radiative Acceleration from flux
-      sourceterms(MCRF1,k,j,i) += (sct_coef+abs_coef) * weight1;
-      sourceterms(MCRF2,k,j,i) += (sct_coef+abs_coef) * weight2;
-      sourceterms(MCRF3,k,j,i) += (sct_coef+abs_coef) * weight3;
-    }
-  }
-
-}
-
-//------------------------------------------------- --------------------------------------
 //! \fn void MonteCarloBlock::NormalizeMoments(bool normalize)
 //! \brief (un)normalized moments for output and copy symmetric elements
 
@@ -1822,11 +1727,16 @@ void MonteCarloBlock::UpdateSourceTerms(Photon *pphot, Real energy0,
                                         Real weight0, Real k1p0,
                                         Real k2p0, Real k3p0, int ip) {
 
+  // the user function handles the sample itself (true) or leaves it to the default
+  // update below (false), so a generator can treat one type and not another
   if (pmy_mc->UserSourcetermFunc != nullptr) {
-    pmy_mc->UserSourcetermFunc(this,pphot,energy0,weight0,
-                              k1p0,k2p0,k3p0,ip);
-    return; // SWD: should give option to still do standard updates?
+    if (pmy_mc->UserSourcetermFunc(this,pphot,energy0,weight0,
+                                  k1p0,k2p0,k3p0,ip)) return;
   }
+
+  // A newly emitted sample (energy0 = 0) is charged to its cell as cooling and recoil,
+  // which is the gas radiating; a sample born on a boundary face is external.
+  if (energy0 == 0. && pmy_mc->emission_geometry[pphot->type[ip]] == EMISAREA) return;
 
   // Updates
   Real c_cgs = 2.99792458e10;
@@ -1835,10 +1745,9 @@ void MonteCarloBlock::UpdateSourceTerms(Photon *pphot, Real energy0,
   Real k3 = pphot->k3p[ip];
 
   // Normalize k vector if using general pusher in spherical polar coords.
-  // Keyed on the metric rather than on the topology: r and r sin(theta) are the flat
-  // orthonormalization factors, exact only for the spherical_polar metric.  Kerr-Schild
-  // shares the topology but not the scale factors, so it is deliberately excluded here;
-  // doing it properly means going through pcoord->InverseTetrad as UpdateMoments does.
+  // Keyed on the metric rather than on the topology.  
+  // SWD: Kerr-Schild shares the topology but not the scale factors, so it is excluded.
+  // Doing it properly means going through pcoord->InverseTetrad as UpdateMoments does.
   if ((coord_system == MCCOORD_SPHERICAL_POLAR) && (pphot->general_pusher_flag)) {
     k2 *= pphot->x1p[ip];
     k3 *= pphot->x1p[ip] * sin(pphot->x2p[ip]);
@@ -1893,6 +1802,10 @@ void MonteCarloBlock::UpdateSourceTerms(Photon *pphot, Real energy0,
     sourceterms(MCRS1,k,j,i) -= dp1p;
     sourceterms(MCRS2,k,j,i) -= dp2p;
     sourceterms(MCRS3,k,j,i) -= dp3p;
+    // the tau method counts absorption along the step in UpdateMoments, and a newly
+    // emitted sample (energy0 = 0) does not contribute
+    if (energy0 > 0. && pmy_mc->absorption_method[pphot->type[ip]] != ABSTAU)
+      sourceterms(MCNABS,k,j,i) += weight0 - pphot->wp[ip];
   }
 
 }
@@ -2195,12 +2108,12 @@ void MonteCarloBlock::ComputeEmissionArray(int etype, Real &em_min, Real &em_max
 
 //----------------------------------------------------------------------------------------
 //! \fn void InterpCell(Real x, Real xl, Real xr, int i, int is, int ie, int &i0, Real &t)
-//! \brief the lower cell of the pair of centres bracketing x in cell i (faces xl, xr)
+//! \brief the lower cell of the pair of centers bracketing x in cell i (faces xl, xr)
 //! and the weight of the upper one; both clamped to the active range
 
 static void InterpCell(Real x, Real xl, Real xr, int i, int is, int ie, int &i0,
                        Real &t) {
-  const Real f = (x - 0.5*(xl+xr)) / (xr - xl);  // -0.5 .. 0.5 about the centre
+  const Real f = (x - 0.5*(xl+xr)) / (xr - xl);  // -0.5 .. 0.5 about the center
   if (f < 0.) {
     i0 = i - 1; t = f + 1.;
   } else {
@@ -2218,7 +2131,7 @@ static void InterpCell(Real x, Real xl, Real xr, int i, int is, int ie, int &i0,
 //! energy when wwin_energy is set and per cell otherwise
 
 Real MonteCarloBlock::WindowCenter(Photon *pphot, int ip) const {
-  // a flight carried from a neighbouring block can end in a ghost cell; the table
+  // a flight carried from a neighboring block can end in a ghost cell; the table
   // covers active cells only, so use the nearest one
   const int k = std::min(std::max(pphot->i3p[ip], ks), ke);
   const int j = std::min(std::max(pphot->i2p[ip], js), je);
@@ -2232,8 +2145,8 @@ Real MonteCarloBlock::WindowCenter(Photon *pphot, int ip) const {
     while (l < ng-1 && lne >= edges(l+1)) ++l;
     Real p;
     if (pmy_mc->wwin_interp) {
-      // trilinear in ln p between cell centres, so the reference is continuous across
-      // cell faces; constant beyond the block's outermost centres
+      // trilinear in ln p between cell centers, so the reference is continuous across
+      // cell faces; constant beyond the block's outermost centers
       int i0, j0, k0;
       Real tx, ty, tz;
       InterpCell(pphot->x1p[ip], pcoord->x1f(i), pcoord->x1f(i+1), i, is, ie, i0, tx);
@@ -2262,7 +2175,7 @@ Real MonteCarloBlock::WindowCenter(Photon *pphot, int ip) const {
 
 //----------------------------------------------------------------------------------------
 //! \fn void MonteCarloBlock::WeightWindow(Photon *pphot, int ip)
-//! \brief the window is set for each sample by its weight over the centre at emission,
+//! \brief the window is set for each sample by its weight over the center at emission,
 //! so it acts only on the change since then.  A sample above it is split into
 //! equal-weight copies at the same state, one below it survives at the window's
 //! reference with probability weight/reference or is absorbed carrying no weight.  The
@@ -2653,12 +2566,16 @@ void MonteCarloBlock::FillBounds(int &il, int &iu, int &jl, int &ju,
 //!                                             Real ucon[4]) const
 //! \brief four-velocity of cell (i3,i2,i1)'s frame, evaluated at the position x
 //
-// The normal uu^i carries no normalization constraint, so covariant velocities can
-// be obtained via the metric at specific x. The fluid state is assumed to be
-// piecewise constant.
+// The cell's coordinate spatial four-velocity u^i (uprim, formed at the center by
+// GetVelocity) is held fixed across the cell and u^t is solved from u.u = -1 with the
+// metric at x, so the frame is normalized where it is used and a fluid at rest is at
+// rest everywhere in its cell.  The root is the one continuous with the solution
+// outside the ergosphere; where the stored u^i admits no future-directed timelike
+// frame at x (inside the ergosphere with too little rotation) the normal observer at
+// x stands in.
 //
-// With boosts off uprim is zero and this returns the normal observer at x, which is both
-// the right answer and an exact one, since no cell-center quantity enters at all.
+// With boosts off this returns the normal observer at x, which is both the right
+// answer and an exact one, since no cell-center quantity enters at all.
 
 void MonteCarloBlock::FluidFourVelocity(Real x[4], int i3, int i2, int i1,
                                         Real ucon[4]) const {
@@ -2671,21 +2588,31 @@ void MonteCarloBlock::FluidFourVelocity(Real x[4], int i3, int i2, int i1,
 void MonteCarloBlock::FluidFourVelocity(const Real gcov[4][4], const Real gcon[4][4],
                                         int i3, int i2, int i1, Real ucon[4]) const {
 
-  const Real uu1 = uprim(i3,i2,i1,0);
-  const Real uu2 = uprim(i3,i2,i1,1);
-  const Real uu3 = uprim(i3,i2,i1,2);
-
-  const Real gamma2 = 1. + gcov[IMC1][IMC1]*uu1*uu1 + gcov[IMC2][IMC2]*uu2*uu2
-                    + gcov[IMC3][IMC3]*uu3*uu3
-                    + 2.*gcov[IMC1][IMC2]*uu1*uu2 + 2.*gcov[IMC1][IMC3]*uu1*uu3
-                    + 2.*gcov[IMC2][IMC3]*uu2*uu3;
-  const Real gamma = std::sqrt(gamma2);
   const Real alpha = 1.0/std::sqrt(-gcon[IMC0][IMC0]);
-
-  ucon[IMC0] = -gamma*alpha*gcon[IMC0][IMC0];
-  ucon[IMC1] = uu1 - gamma*alpha*gcon[IMC0][IMC1];
-  ucon[IMC2] = uu2 - gamma*alpha*gcon[IMC0][IMC2];
-  ucon[IMC3] = uu3 - gamma*alpha*gcon[IMC0][IMC3];
+  if (!boosts) {
+    // the normal observer at x, u^mu = -alpha g^{mu t}
+    for (int m=0; m<4; ++m) ucon[m] = -alpha*gcon[IMC0][m];
+    return;
+  }
+  const Real u1 = uprim(i3,i2,i1,0);
+  const Real u2 = uprim(i3,i2,i1,1);
+  const Real u3 = uprim(i3,i2,i1,2);
+  // g_tt (u^t)^2 + 2 g_ti u^i u^t + (1 + g_ij u^i u^j) = 0, the root 2C / (-B + sqrt(D))
+  const Real qa = gcov[IMC0][IMC0];
+  const Real qb = 2.*(gcov[IMC0][IMC1]*u1 + gcov[IMC0][IMC2]*u2 + gcov[IMC0][IMC3]*u3);
+  const Real qc = 1. + gcov[IMC1][IMC1]*u1*u1 + gcov[IMC2][IMC2]*u2*u2
+                  + gcov[IMC3][IMC3]*u3*u3 + 2.*gcov[IMC1][IMC2]*u1*u2
+                  + 2.*gcov[IMC1][IMC3]*u1*u3 + 2.*gcov[IMC2][IMC3]*u2*u3;
+  const Real disc = qb*qb - 4.*qa*qc;
+  const Real denom = (disc >= 0.) ? -qb + std::sqrt(disc) : -1.;
+  if (!(denom > 0.)) {
+    for (int m=0; m<4; ++m) ucon[m] = -alpha*gcon[IMC0][m];
+    return;
+  }
+  ucon[IMC0] = 2.*qc/denom;
+  ucon[IMC1] = u1;
+  ucon[IMC2] = u2;
+  ucon[IMC3] = u3;
 }
 
 //----------------------------------------------------------------------------------------
@@ -2839,14 +2766,30 @@ void MonteCarloBlock::GetVelocity() {
   FillBounds(il, iu, jl, ju, kl, ku);
 
   if (GENERAL_RELATIVITY) {
-    // Only the primitives are stored. They carry no normalization constraint, so
-    // FluidFourVelocity can assemble the four-velocity at any x.
+    // The coordinate spatial four-velocity u^i of each cell, from the primitive uu^i
+    // and the metric at the cell's center (CellMetric, where the primitives live):
+    // u^i = uu^i - gamma alpha g^{0i}.  FluidFourVelocity holds u^i fixed across the
+    // cell and renormalizes u^t where the frame is used, so a fluid at rest, u^i = 0,
+    // is at rest everywhere in the cell; the primitive uu^i = u^i + beta^i u^t is not,
+    // since the shift varies across the cell (by 2M/r in Kerr-Schild), and a frame
+    // rebuilt from it off the center would move relative to the fluid
+    AthenaArray<Real> g, gi;
+    g.NewAthenaArray(NMETRIC, iu+1);
+    gi.NewAthenaArray(NMETRIC, iu+1);
     for (int k=kl; k<=ku; ++k) {
       for (int j=jl; j<=ju; ++j) {
+        pmy_block->pcoord->CellMetric(k, j, il, iu, g, gi);
         for (int i=il; i<=iu; ++i) {
-          uprim(k,j,i,0) = pmy_block->phydro->w(IVX,k,j,i);
-          uprim(k,j,i,1) = pmy_block->phydro->w(IVY,k,j,i);
-          uprim(k,j,i,2) = pmy_block->phydro->w(IVZ,k,j,i);
+          const Real uu1 = pmy_block->phydro->w(IVX,k,j,i);
+          const Real uu2 = pmy_block->phydro->w(IVY,k,j,i);
+          const Real uu3 = pmy_block->phydro->w(IVZ,k,j,i);
+          const Real gamma = std::sqrt(1. + g(I11,i)*uu1*uu1 + g(I22,i)*uu2*uu2
+                                       + g(I33,i)*uu3*uu3 + 2.*g(I12,i)*uu1*uu2
+                                       + 2.*g(I13,i)*uu1*uu3 + 2.*g(I23,i)*uu2*uu3);
+          const Real alpha = 1./std::sqrt(-gi(I00,i));
+          uprim(k,j,i,0) = uu1 - gamma*alpha*gi(I01,i);
+          uprim(k,j,i,1) = uu2 - gamma*alpha*gi(I02,i);
+          uprim(k,j,i,2) = uu3 - gamma*alpha*gi(I03,i);
         }
       }
     }
@@ -3040,8 +2983,8 @@ void MonteCarloBlock::ComputeTransformations() {
     // gamma*beta -- which is what the flat branch below does -- is not a Lorentz
     // transformation at all: for a static observer in Kerr-Schild the spatial part picks
     // up the shift vector and the components fail the Minkowski norm.  Instead store the
-    // covariant legs of two tetrads, so that one matrix multiply carries a coordinate
-    // four-vector straight to orthonormal components:
+    // covariant basis vectors of two tetrads, so that one matrix multiply carries a
+    // coordinate four-vector straight to orthonormal components:
     //
     //   boost_lab -> normal (Eulerian) observer; the basis lab moments are reported in.
     //   boost_cmv -> the frame vel is built on: the fluid with boosts enabled, and the
@@ -3120,266 +3063,6 @@ void MonteCarloBlock::ComputeTransformations() {
 }
 
 //----------------------------------------------------------------------------------------
-//! \fn void MonteCarloBlock::TransformToComoving(Photon *pphot, int ips, int ipe)
-//! \brief convert momentum vector to comoving (or tetrad) frame
-
-void MonteCarloBlock::TransformToComoving(Photon *pphot, int ips, int ipe) {
-
-  if (GENERAL_RELATIVITY) {
-    for(int ip=ips; ip<=ipe; ip++) {
-      // The comoving frame at the photon, from the one definition shared with the
-      // polarized scattering basis.  This is the inverse of TransformToCoordinate and the
-      // two are called around Scatter, which does not move the photon, so both see the
-      // same x
-      Real econ[4][4], ecov[4][4];
-      ComovingFrame(this, pphot, ip, econ, ecov);
-
-      Real k0init = pphot->k0p[ip];
-      // Transform to comoving tetrad.  In GR the coordinate-frame spatial components are
-      // dimensional, the comoving ones are a unit direction.
-      Real kcopy[4], k[4];
-      pphot->GetFourVector(ip, false, kcopy);
-      CoordinateToTetrad(kcopy, k, ecov);
-
-      // nufact must be taken from the local array: k0p is the energy, so writing it
-      // below also writes ep.
-      Real nufact = k[IMC0]/k0init;
-      pphot->SetFourVector(ip, true, k);
-
-      pphot->acp[ip] /= nufact;
-      pphot->scp[ip] /= nufact;
-    }
-  } else {
-    for(int ip=ips; ip<=ipe; ip++) {
-
-      int i1 = pphot->i1p[ip];
-      int i2 = pphot->i2p[ip];
-      int i3 = pphot->i3p[ip];
-
-      Real k0init = pphot->k0p[ip];
-      // The general pusher stores dimensional spatial components in the coordinate
-      // frame; the legacy pushers store a unit direction.
-      Real ki[4], kf[4];
-      pphot->GetFourVector(ip, !pmy_mc->general_pusher_flag, kf);
-
-      if (pmy_mc->general_pusher_flag) {
-        // One projection through the frame ComovingFrame defines, shared with
-        // MeridianBasis; it already carries the fluid velocity, so the boosts branch
-        // below is for the legacy pushers only.
-        Real econ[4][4], ecov[4][4];
-        ComovingFrame(this, pphot, ip, econ, ecov);
-        for (int i=0; i<4; i++) ki[i] = kf[i];
-        CoordinateToTetrad(ki, kf, ecov);
-      } else if (boosts) {
-        for (int i=0; i<4; i++) ki[i] = kf[i];
-        for (int j=0; j<4; j++) {
-          kf[j] = 0.;
-          for (int i=0; i<4; i++) {
-            kf[j] += boost_cmv(i3,i2,i1,j,i) * ki[i];
-          }
-        }
-      }
-
-      // Take nufact before storing: k0p is the energy, so the store also writes ep.
-      Real nufact = kf[IMC0]/k0init;
-      // comoving frame always keeps a unit propagation direction
-      pphot->SetFourVector(ip, true, kf);
-
-      // Into the basis the polarized scattering routines assume; see polarization.hpp.
-      // Legacy pushers only.
-      if (!pmy_mc->general_pusher_flag && IsPolarized(pmy_mc->polarized))
-        ToScatteringBasis(this, pphot, ip);
-  
-      pphot->acp[ip] /= nufact;
-      pphot->scp[ip] /= nufact;
-
-    } //end loop overip
-  } // end if GENERAL_RELATIVITY else
-
-}
-
-
-//----------------------------------------------------------------------------------------
-//! \fn void MonteCarloBlock::TransformToCoordinate(Photon *pphot, int ips, int ipe)
-//! \brief convert momentum vector to coordinate frame
-
-void MonteCarloBlock::TransformToCoordinate(Photon *pphot, int ips, int ipe) {
-
-  if (GENERAL_RELATIVITY) {
-    for(int ip=ips; ip<=ipe; ip++) {
-      // A sample a problem generator removed at emission has nothing to transform, and
-      // building its tetrad (inside a horizon, say) can return NaN.
-      if (pphot->statp[ip] != EVOLVING) continue;
-      // The same frame TransformToComoving projected into; see ComovingFrame.
-      Real econ[4][4], ecov[4][4];
-      ComovingFrame(this, pphot, ip, econ, ecov);
-
-      // Transform out of the comoving tetrad.  Comoving stores a unit direction, the GR
-      // coordinate frame stores dimensional components.
-      Real kcopy[4], k[4];
-      pphot->GetFourVector(ip, true, kcopy);
-      Real k0init = kcopy[IMC0];
-
-      TetradToCoordinate(kcopy, k, econ);
-
-      // nufact must be taken before storing: writing k0p also writes ep.
-      Real nufact = k[IMC0]/k0init;
-      pphot->SetFourVector(ip, false, k);
-
-      pphot->acp[ip] /= nufact;
-      pphot->scp[ip] /= nufact;
-    }
-  } else {
-    for(int ip=ips; ip<=ipe; ip++) {
-      if (pphot->statp[ip] != EVOLVING) continue;
-      int i1 = pphot->i1p[ip];
-      int i2 = pphot->i2p[ip];
-      int i3 = pphot->i3p[ip];
-
-      // Back out of the scattering basis.  Guarded on the legacy pusher exactly as
-      // before: the general pusher reaches this function through a different branch.
-      if (!pmy_mc->general_pusher_flag && IsPolarized(pmy_mc->polarized))
-        FromScatteringBasis(this, pphot, ip);
-
-      Real k0init = pphot->k0p[ip];
-      // comoving frame stores a unit direction
-      Real ki[4], kf[4];
-      pphot->GetFourVector(ip, true, kf);
-
-      if (pmy_mc->general_pusher_flag) {
-        // The exact inverse of the projection in TransformToComoving, through the same
-        // frame, so the round trip across a scattering closes.
-        Real econ[4][4], ecov[4][4];
-        ComovingFrame(this, pphot, ip, econ, ecov);
-        for (int i=0; i<4; i++) ki[i] = kf[i];
-        TetradToCoordinate(ki, kf, econ);
-      } else if (boosts) {
-        for (int i=0; i<4; i++) ki[i] = kf[i];
-        for (int j=0; j<4; j++) {
-          kf[j] = 0.;
-          for (int i=0; i<4; i++) {
-            kf[j] += boost_lab(i3,i2,i1,j,i) * ki[i];
-          }
-        }
-      }
-
-      // Take nufact before storing: writing k0p also writes ep.  The general pusher
-      // keeps dimensional spatial components in the coordinate frame; the legacy
-      // pushers keep a unit direction.
-      Real nufact = kf[IMC0]/k0init;
-      pphot->SetFourVector(ip, !pmy_mc->general_pusher_flag, kf);
-      // update opacities
-      pphot->acp[ip] /= nufact;
-      pphot->scp[ip] /= nufact;
-
-    } // for ip loop
-  } // end if GENERAL_RELATIVITY else
-}
-
-//----------------------------------------------------------------------------------------
-//! \fn Real MonteCarloBlock::FrequencyShiftComoving(Photon *pphot, int ip)
-//! \brief frequency shift factor from coordinate to comoving
-
-Real  MonteCarloBlock::FrequencyShiftComoving(Photon *pphot, int ip) {
-
-  if (GENERAL_RELATIVITY) {
-    // Evaluate the metric pair at the photon and hand it to the body below.  The general
-    // pusher calls the body directly with the pair it carries from step to step.
-    Real gcov[4][4], gcon[4][4];
-    Real x[4];
-    x[IMC0] = pphot->x0p[ip];
-    x[IMC1] = pphot->x1p[ip];
-    x[IMC2] = pphot->x2p[ip];
-    x[IMC3] = pphot->x3p[ip];
-    pcoord->MetricAndInverse(x, gcov, gcon);
-    return FrequencyShiftComoving(pphot, ip, gcov, gcon);
-  } else {
-    return FrequencyShiftComoving(pphot, ip, nullptr, nullptr);
-  }
-}
-
-Real MonteCarloBlock::FrequencyShiftComoving(Photon *pphot, int ip, const Real gcov[4][4],
-                                             const Real gcon[4][4]) {
-
-  if (GENERAL_RELATIVITY) {
-    // vel holds the fluid four-velocity when boosts are on and the normal observer
-    // otherwise, so the tetrad is well defined either way.  With boosts off the shift
-    // returned here is the purely gravitational one.
-    //
-    // Rebuilt at the photon rather than read from the cell center, so u.u = -1 holds
-    // here, where it is about to be contracted with k.
-    Real ucon[4];
-    FluidFourVelocity(gcov, gcon, pphot->i3p[ip], pphot->i2p[ip], pphot->i1p[ip], ucon);
-
-    Real k0init = pphot->k0p[ip];
-    // Called from the coordinate frame, where GR keeps dimensional components.
-    Real kcopy[4];
-    pphot->GetFourVector(ip, false, kcopy);
-
-    // Only the observer's energy is wanted, so build only the tetrad leg that carries it.
-    // ObserverEnergy reproduces ConstructTetrad + CoordinateToTetrad on this component
-    // bit for bit while skipping the Gram-Schmidt for the three spatial legs, which is
-    // roughly ten metric contractions and four square roots that never reach the answer.
-    // This sits in the general pusher's inner loop through UpdateOpacities, so the saving
-    // is what makes refreshing opacities more often than once per cell affordable.
-    // ObserverEnergy takes a mutable array (it only reads it); copy rather than
-    // const-cast, sixteen doubles.
-    Real g[4][4];
-    for (int i = 0; i < 4; i++)
-      for (int j = 0; j < 4; j++) g[i][j] = gcov[i][j];
-    return ObserverEnergy(ucon, kcopy, g)/k0init;
-  } else {
-    int i1 = pphot->i1p[ip];
-    int i2 = pphot->i2p[ip];
-    int i3 = pphot->i3p[ip];
-
-    Real k0init = pphot->k0p[ip];
-    // Called from the coordinate frame: the general pusher keeps dimensional spatial
-    // components there, the legacy pushers keep a unit direction.
-    Real ki[4], kf[4];
-    pphot->GetFourVector(ip, !pmy_mc->general_pusher_flag, kf);
-
-    if (tetrads) {
-      for (int i=0; i<4; i++) ki[i] = kf[i];
-      Real x[4], invtet[4][4];
-      x[0] = pphot->x0p[ip];
-      x[1] = pphot->x1p[ip];
-      x[2] = pphot->x2p[ip];
-      x[3] = pphot->x3p[ip];
-      pcoord->InverseTetrad(x,invtet);
-      for (int j=0; j<4; j++) {
-        kf[j] = 0.;
-        for (int i=0; i<4; i++) {
-          kf[j] += invtet[j][i] * ki[i];
-        }
-      }
-    }
-
-    // Boost from the tetrad frame into the fluid frame.  With boosts disabled the tetrad
-    // frame is already the comoving frame, and boost_cmv has never been filled by
-    // ComputeTransformations(), so it must not be applied here.
-    Real k0f;
-    if (boosts) {
-      k0f = 0.;
-      for (int i=0; i<4; i++) {
-        k0f += boost_cmv(i3,i2,i1,0,i) * kf[i];
-      }
-    } else {
-      k0f = kf[0];
-    }
-    /* Real nufact =k0f/k0init;
-     (std::isinf(nufact) || std::isnan(nufact)) {
-      printf("%g %g %g %g\n",boost_cmv(i3,i2,i1,0,0),boost_cmv(i3,i2,i1,0,1),
-            boost_cmv(i3,i2,i1,0,2),boost_cmv(i3,i2,i1,0,3));
-      printf("%g %g %g %g %g %g\n",k0init,k0f,kf[0],kf[1],kf[2],kf[3]);
-      pphot->PrintPhoton("shift: nan in boost",ip);
-      }*/
-    return k0f/k0init;
-  }
-
- }
-
-//----------------------------------------------------------------------------------------
 //! \fn void MonteCarloBlock::SetBoundaryValues(enum MCBoundaryFlag *input_bcs)
 //! \brief set boundary values on monte carlo block
 
@@ -3429,7 +3112,8 @@ Real MonteCarloBlock::FrequencyShiftComoving(Photon *pphot, int ip, const Real g
 
 void MonteCarloBlock::UpdateMomentsMRW(Photon *pphot, Real ct, Real energy,
                                        const Real beta[3], Real gam, int ip) {
-  if (!mom_flag_lab) return;
+  // the lab moments, from which the comoving ones are derived unless accumulated
+  if (!need_lab_moments) return;
   const int type = pphot->type[ip];
   const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
   // ct and energy are comoving; this is the comoving energy density estimate
@@ -3442,7 +3126,7 @@ void MonteCarloBlock::UpdateMomentsMRW(Photon *pphot, Real ct, Real energy,
     return;
   }
   // an isotropic comoving field seen from the lab (the normal observer's frame in GR),
-  // beta the fluid velocity on that frame's legs: E = g^2 (1 + b^2/3) Ec,
+  // beta the fluid velocity in that frame: E = g^2 (1 + b^2/3) Ec,
   // F^i = (4/3) g^2 b^i c Ec, P^ij = Ec (d^ij/3 + (4/3) g^2 b^i b^j)
   const Real b2 = SQR(beta[0]) + SQR(beta[1]) + SQR(beta[2]);
   const Real g2 = gam*gam;
@@ -3462,8 +3146,8 @@ void MonteCarloBlock::UpdateMomentsMRW(Photon *pphot, Real ct, Real energy,
 //----------------------------------------------------------------------------------------
 //! \fn void MonteCarloBlock::BinScatteringDepth(Photon *pphot, int ip)
 //! \brief count this scattering under the optical half-width of its cell, the smallest
-//!        half-width times the extinction at the photon's energy (<montecarlo>
-//!        accel_report)
+//!        half-width times the extinction at the photon's energy (the report of
+//!        <randomwalk> or <ddmc>)
 
 void MonteCarloBlock::BinScatteringDepth(Photon *pphot, int ip) {
   const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];

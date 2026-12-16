@@ -50,10 +50,31 @@ class MCRandom;
 class KompaneetsTable;
 class MRWTables;
 
-//! diffusion domain of the random-walk step: the cell itself, or the largest sphere
+//! diffusion domain of the MRW step: the cell itself, or the largest sphere
 //! around the photon that fits in it
 enum MRWDomain {MRW_DOMAIN_CELL = 0, MRW_DOMAIN_SPHERE = 1};
-//! why a random-walk step declined: no usable frame; the domain too thin once the
+//! direction distribution at emergence on DDMC step
+enum DDMCEmergence {DDMC_EMERGE_ASYMPTOTIC = 0, DDMC_EMERGE_ISOTROPIC = 1};
+//! the resonance line whose frequency lattice the DDMC lattice carries 
+enum DDMCLine {DDMC_LINE_NONE = 0, DDMC_LINE_LYA = 1};
+//! DDMC counters, per transport: photons converted at a face and at the start of a
+//! flight, returned at a face, walkers emerged, released (cell no longer a diffusion
+//! cell), dwells, hops, hops through block faces, budget stops, conversion
+//! probabilities clamped at 1, conversions declined by the Kompaneets guards (Compton),
+//! walkers released because a dwell took their energy outside the table (Compton),
+//! emergences through a face to a block at another refinement level (a subset of the
+//! emergences), advective crossings and emergences, on the frequency lattice the
+//! hops between bins and the emergences through a frequency face (subsets of the hops
+//! and of the emergences), and conversions declined and walkers released by the albedo
+//! floor
+enum DDMCCount {DDMC_CONVERT_FACE = 0, DDMC_CONVERT_BIRTH = 1, DDMC_RETURN = 2,
+                DDMC_EMERGED = 3, DDMC_RELEASE = 4, DDMC_DWELL = 5, DDMC_HOP = 6,
+                DDMC_HOP_BLOCK = 7, DDMC_STOP = 8, DDMC_PCLAMP = 9, DDMC_DECLINE = 10,
+                DDMC_RELEASE_ENERGY = 11, DDMC_EMERGED_JUMP = 12, DDMC_ADVECT = 13,
+                DDMC_EMERGED_ADVECT = 14, DDMC_HOP_FREQ = 15, DDMC_EMERGED_FREQ = 16,
+                DDMC_RETURN_FREQ = 17, DDMC_DECLINE_ALBEDO = 18,
+                DDMC_RELEASE_ALBEDO = 19, NDDMCCOUNT = 20};
+//! why a MRW step declined: no usable frame; the domain too thin once the
 //! comoving extinction and the advection room are known; outside the Kompaneets
 //! description (theta, x theta, absorption, the table's x range); no time budget left
 enum MRWDecline {MRW_DECLINE_FRAME = 0, MRW_DECLINE_THIN = 1, MRW_DECLINE_COMPTON = 2,
@@ -145,7 +166,8 @@ typedef void (*GetZonePos_t)(Photon *phot, MCRandom *pran, MCCoord *pco, int ip)
 //! should come from the PhotonFrameState, including the path length.
 typedef void (*UserMomentFunc_t)(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom,
                                  const PhotonFrameState &s);
-typedef void (*UserSourcetermFunc_t)(MonteCarloBlock *pmcb, Photon *pphot,
+// returns true when it handled the sample; false hands it to the default update
+typedef bool (*UserSourcetermFunc_t)(MonteCarloBlock *pmcb, Photon *pphot,
                                     Real energy0, Real weight0, Real k1p0,
                                     Real k2p0, Real k3p0, int ip);
 //--------------------- prototypes for opacity.cpp functions -----------------------------
@@ -184,7 +206,14 @@ Real ElectronDistPozdnyakov(Real tgas, MCRandom *pran);
 Real ElectronDist(Real tgas, MCRandom *pran);
 void SampleDipole(Real theta_in, Real phi_in, Real &theta_out, Real &phi_out,
                   MCRandom *pran);
+//! which construction SampleVelocityParallel uses: the ratio-of-uniforms scheme of
+//! Seon & Kim (2020), the default, or the rejection scheme of Zheng & Miralda-Escude
+//! (2002), <montecarlo> upar_sampler = zheng
+enum VelocityParallelSampler {UPAR_ZHENG = 0, UPAR_SEON = 1};
+void SetVelocityParallelSampler(enum VelocityParallelSampler flag);
 Real SampleVelocityParallel(Real a, Real x_in, MCRandom *pran);
+Real SampleVelocityParallelZheng(Real a, Real x_in, MCRandom *pran);
+Real SampleVelocityParallelSeon(Real a, Real x_in, MCRandom *pran);
 //--------------------- prototypes for emission.cpp functions ----------------------------
 Real GetEmissionFreeFree(MonteCarloBlock *pmcb, int k, int j, int i, int etype);
 void PhotonEmitFreeFree(MonteCarloBlock *pmcb, Photon *pphot, Real lemin, Real lemax,
@@ -340,30 +369,92 @@ public:
   bool bias_mixed_;
   Real weight_ref_bias_;
   // Weight window (weights = biased): at each interaction a sample heavier than wwin_top
-  // times the cell's window centre is split into up to wwin_max_split copies, one lighter
-  // than wwin_bottom times it survives roulette at the centre or is absorbed.  The centre
+  // times the cell's window center is split into up to wwin_max_split copies, one lighter
+  // than wwin_bottom times it survives roulette at the center or is absorbed.  The center
   // is the weight the biased emission gives that cell at that energy.  0 disables a side.
   Real wwin_top, wwin_bottom;
   int wwin_max_split;
-  bool wwin_energy; // take the centre from the escape table at the sample's energy group
-  bool wwin_interp; // interpolate the table between cell centres to the sample's position
+  bool wwin_energy; // take the center from the escape table at the sample's energy group
+  bool wwin_interp; // interpolate the table between cell centers to the sample's position
   WeightScheme *weight_scheme; // sample allocation and weighting, per emission type
   bool *initialize_comoving; // Transform from comoving frame for emission
   enum AbsorptionMethodFlag *absorption_method; // absorption method for each emission type
 
   MCPolarization polarized;// how much of the polarization state is tracked
-  bool acceleration;  // use MRW acceleration
+  bool mrw;  // use MRW acceleration
   bool compute_dmin;
-  Real accel_tau;
-  Real accel_pmax; // cap steps time
+  Real mrw_tau;
+  Real mrw_pmax; // cap steps time
   std::string kgreens_file; // green's function table file
   KompaneetsTable *kgreens;
-  MRWDomain accel_domain; // cell (default) or sphere
-  Real accel_face_tau; // cell depth that triggers MRW
-  MRWTables *mrw; // MRW table link
+  MRWDomain mrw_domain; // cell (default) or sphere
+  Real mrw_face_tau; // cell depth that triggers MRW
+  MRWTables *mrw_tables; // MRW table link
   //! the multigroup opacity table of emission = table / absorption = table, else null
   OpacityTable *optab;
-  bool accel_report; // report on MRW usage and success
+  bool mrw_report; // report on MRW usage and success
+  bool ddmc; // use DDMC acceleration
+  Real ddmc_tau; // least Thomson depth across the smallest width of a diffusion cell
+  // least single-scattering albedo, scattering over scattering plus absorption at the
+  // photon's energy in the cell, at which a photon is a walker; below it a photon is
+  // absorbed before it has scattered enough for the diffusion closure to hold (0: off)
+  Real ddmc_albedo_min;
+  // the cells within this many cells of an escape mesh boundary are transport cells: a
+  // photon that scatters near such a face would otherwise be moved to the cell's center
+  // at its conversion and dwell at the diffusion rate, an excess path on which it is
+  // absorbed before it escapes
+  int ddmc_margin;
+  // under the general pusher in general relativity a hop carries the walker's comoving
+  // energy through the acceleration term of the comoving-frame energy equation,
+  // d ln e = -a_i dx^i over the hop's displacement, a_i the four-acceleration of the
+  // frame the walk reads (the gradient of ln(lapse) for a static fluid, zero for a
+  // fluid on geodesics); off, a hop keeps the energy
+  bool ddmc_hop_redshift;
+  DDMCEmergence ddmc_emergence;
+  bool ddmc_report;
+  // The frequency lattice of a resonance line (ddmc_line.cpp): one grid of comoving
+  // frequencies for the whole mesh, its bin edges in the Doppler units of
+  // ddmc_line_temp: a core bin of half-width ddmc_line_core about the line center and
+  // ddmc_line_nwing wing bins of width ddmc_line_dx on each side out to ddmc_line_xmax,
+  // 2 nwing + 1 bins in all, plus a virtual bin of the same width beyond each end that
+  // is never a node but gives the edge bins their outer leakage rate.  Bins are
+  // indexed 0 .. nbin + 1 over the extended grid, the core at nwing + 1.
+  DDMCLine ddmc_line;
+  Real ddmc_line_temp, ddmc_line_xmax, ddmc_line_dx, ddmc_line_core;
+  int ddmc_line_nwing, ddmc_line_nbin;
+  Real ddmc_line_dnu; // the Doppler width at ddmc_line_temp
+  std::vector<Real> ddmc_line_xedge; // the nbin + 3 bin edges in reference Doppler units
+  // The core node of a cell is the band |x| < x_c of the core bin, x_c the cell's own
+  // edge (ddmc_line_core at most, where the cell is thick at the core's edge, and
+  // inside the Doppler core where it is not).  The kinetic visit to that band is
+  // tabulated over its half-width in the cell's own Doppler units, x_loc = x_c s with
+  // s = sqrt(line_temp / T) the Doppler scale (which sets a s too), and over log10 s:
+  // the scatterings of a visit (ddmc_line_visit, interpolated bilinearly in its log)
+  // and the quantiles of the exit overshoot, the frequency beyond the edge of the
+  // scattering that leaves (ddmc_line_over, NVQ levels denser toward the tail), both
+  // over the grid
+  // ddmc_line_vx of x_loc from ddmc_line_core_min to ddmc_line_core times the largest
+  // s of ddmc_line_vlogs; a point above the edge reachable at its s is left unfilled
+  // (visit 0) and the lookup clamps to the filled range.  The table is built at setup
+  // with the same seed on every rank, or read from ddmc_line_visit_file when that
+  // file's header matches
+  static const int NVQ = 65;
+  Real ddmc_line_core_min;
+  std::string ddmc_line_visit_file;
+  std::vector<Real> ddmc_line_vlogs, ddmc_line_vx, ddmc_line_visit, ddmc_line_over;
+  //! the scatterings of a kinetic visit to the core band of local half-width xloc
+  Real DDMCLineCoreVisit(Real xloc, Real s) const;
+  //! the exit overshoot of such a visit, local Doppler units
+  Real DDMCLineCoreExit(Real xloc, Real s, MCRandom *pran) const;
+  void BuildDDMCLineVisitTable();
+  bool ReadDDMCLineVisitTable();
+  void WriteDDMCLineVisitTable() const;
+  std::vector<Real> ddmc_line_eedge; // the same as energies
+  void SetupDDMCLine(ParameterInput *pin);
+  //! the bin holding comoving energy e, -1 outside the extended grid
+  int DDMCLineBin(Real e) const;
+  //! an energy uniform in bin b
+  Real DDMCLineDraw(int b, MCRandom *pran) const;
   bool raytrace_flag; // Will trace photons rather than scatter
   bool general_pusher_flag; // Use integration for photon movement
   bool verbose; // print out more information during run
@@ -658,12 +749,119 @@ public:
   bool cache_tetrads;
   bool coupled; // Whether time dependent code is coupled to hydro
   bool coherent_scattering; // photon does notchange energy after scattering
-  bool acceleration;  // use MRW acceleration
-  AthenaArray<int> accel_mask; // cell mask for MRW acceleration
+  bool mrw;  // use MRW acceleration
+  AthenaArray<int> accel_mask; // cells a generator keeps off the walk and the lattice
   int64_t nmrw, nmrw_decline; // MRW steps taken and declined
   Real nmrw_scat;
   static const int NMRWDECLINE = 5;
   int64_t nmrw_declined[NMRWDECLINE]; // the declines by reason (MRWDecline)
+  // Discrete diffusion (pmy_mc->ddmc; ddmc.cpp).  ddmc_cell is 1 where a cell is a
+  // diffusion cell, ghosts included (a ghost is tested only across a same-level block
+  // face); ddmc_rate holds, for the active cells, the six face leakage rates per cm of
+  // comoving path, their sum and the three widths in cm.  Both rebuilt by
+  // BuildDDMCRates from the fluid.
+  AthenaArray<int> ddmc_cell;
+  AthenaArray<Real> ddmc_rate;
+  // Slots 0..10 are the rates, widths and divergence of the comment of BuildDDMCRates.
+  // Under the general pusher the table holds the cell's geometry and frame as well, over
+  // the ghosts too (DDMC_NRATE slots; the legacy pushers allocate DDMC_NRATE_LEGACY):
+  // 11..14 the fluid's coordinate four-velocity at the cell's center and 15 sqrt(-g)
+  // there (in general relativity only), 16..21 the face factors (the face's proper area
+  // times the cell's depth along its axis over the cell's proper volume), 22 the fluid's
+  // Lorentz factor against the normal observer at the center, 23..25 its velocity on
+  // that observer's tetrad basis, and 26..28 the cell's depth along each axis in the
+  // fluid's frame, which the leakage rates and the face conversion take (slots 7..9
+  // hold the normal observer's depth, which the hop deposit takes with the coordinate
+  // volume), and in general relativity 29..32 the covariant four-velocity of the frame
+  // the walk reads (the fluid's, or the normal observer's without boosts) and 33..35
+  // the covariant spatial components of that frame's four-acceleration
+  // (DDMCBuildAcceleration), which the hop's redshift takes
+  enum {DDMC_RATE_TOT = 6, DDMC_RATE_W = 7, DDMC_RATE_DIV = 10, DDMC_RATE_U = 11,
+        DDMC_RATE_SQRTG = 15, DDMC_RATE_G = 16, DDMC_RATE_GT = 22, DDMC_RATE_BT = 23,
+        DDMC_RATE_WF = 26, DDMC_RATE_UCOV = 29, DDMC_RATE_A = 33, DDMC_NRATE = 36,
+        DDMC_NRATE_LEGACY = 11};
+  int64_t nddmc[NDDMCCOUNT];
+  Real nddmc_scat; // scatterings the dwells stood for
+  int64_t nddmc_cells; // diffusion cells on the block at the last build
+  // ddmc_jump: for each active cell, the bits of its faces (0..5) that lead to a block
+  // at another refinement level, where the lattice has a boundary face; nddmc_cells_jump
+  // counts the diffusion cells with any such face.  Both are built with the mask, also
+  // when only the report is on, so a run can count what the lattice would reach
+  AthenaArray<int> ddmc_jump;
+  int64_t nddmc_cells_jump;
+  // The frequency lattice (pmy_mc->ddmc_line; ddmc_line.cpp): ddmc_line_k holds the
+  // bin-averaged extinction of every bin of the extended grid in every cell, ghosts
+  // included, and ddmc_line_edge the outermost bin on each side of the core that is a
+  // diffusion node of the cell (-1: none, and the cell is not a diffusion cell);
+  // nddmc_nodes the nodes of the active cells at the last build
+  // ddmc_line_xc is the half-width of the cell's core node in reference Doppler units
+  // (0 where the core is not a node, ddmc_line_core where the whole core bin is one),
+  // and the core entry of ddmc_line_k is the mean extinction over that band;
+  // nddmc_core_partial counts the active cells whose edge lies inside the core bin and
+  // ddmc_core_edge_sum adds their edges, for the report
+  AthenaArray<Real> ddmc_line_k;
+  AthenaArray<int> ddmc_line_edge;
+  AthenaArray<Real> ddmc_line_xc;
+  int64_t nddmc_nodes, nddmc_core_partial;
+  Real ddmc_core_edge_sum;
+  //! the bin extinctions of a cell and its outermost node bin, wmin its smallest width
+  //! in cm
+  int DDMCLineCell(int i3, int i2, int i1, Real wmin);
+  //! whether the bin holding comoving energy e is a node of cell (i3,i2,i1), the core
+  //! bin by the cell's own edge; whether bin b holds nodes of the cell at all
+  bool DDMCLineNode(int i3, int i2, int i1, Real e) const;
+  bool DDMCLineNodeBin(int i3, int i2, int i1, int b) const;
+  //! the walker's extinction in the bin holding e in cell (i3,i2,i1): the bin's mean,
+  //! for the core bin the mean over the cell's core node; zero outside the grid
+  Real DDMCLineK(int i3, int i2, int i1, Real e) const;
+  //! the extinction at the frequency of e itself (the Voigt value in the core bin, the
+  //! bin's mean in a wing bin), scattering only
+  Real DDMCLineKPhoton(int i3, int i2, int i1, Real e) const;
+  //! the Voigt extinction of the cell at reference Doppler offset x, and the cell's
+  //! Doppler scale s = line_temp Doppler width over the cell's
+  Real DDMCLineKx(int i3, int i2, int i1, Real x) const;
+  Real DDMCLineScale(int i3, int i2, int i1) const;
+  //! the frequency interface: a photon that has just scattered in a diffusion cell,
+  //! from comoving energy e0, admitted to a wing node or reflected about its edge
+  void DDMCLineEntry(Photon *pphot, int ip, Real e0);
+  void BuildDDMCRates();
+  //! the four-acceleration of the walk's frame in every cell of the table, from the
+  //! covariant four-velocities the table holds and the metric's derivatives
+  void DDMCBuildAcceleration();
+  //! widths of a cell along its coordinate directions at its center, code length
+  void DDMCCellWidths(int i3, int i2, int i1, Real W[3]) const;
+  void DDMCFaceFactors(int i3, int i2, int i1, Real g[6]) const;
+  //! the general pusher's cell geometry and frame from the metric: the proper depth
+  //! along each axis (proper volume over the mean proper area of the two faces, code
+  //! length), the six face factors, the fluid's four-velocity in coordinate components
+  //! and its Lorentz factor and velocity on the normal observer's tetrad at the center
+  void DDMCCellGeometry(int i3, int i2, int i1, Real W[3], Real WF[3], Real G[6],
+                        Real ucon[4],
+                        Real &gam_tet, Real beta_tet[3]) const;
+  //! the fluid's velocity in the normal observer's tetrad and its Lorentz factor
+  //! there, for the moments; false, and nothing written, when the medium is at rest
+  bool DDMCCellTetradVelocity(int i3, int i2, int i1, Real beta[3], Real &gam) const;
+  bool DDMCPoleFace(int i2, int side) const;
+  //! whether cell (i3,i2,i1) of the table holds fluid: an active cell or a ghost across
+  //! a same-level block face; false beyond the table
+  bool DDMCRealCell(int i3, int i2, int i1) const;
+  //! the two cells a difference along axis is taken over at (i3,i2,i1) and the distance
+  //! between their centers, one-sided where a neighbor holds no fluid
+  bool DDMCDifferenceCells(int i3, int i2, int i1, int axis, int &lo3, int &lo2, int &lo1,
+                           int &hi3, int &hi2, int &hi1, Real &dx) const;
+  //! whether cell (i3,i2,i1), a ghost included, lies within <ddmc> margin cells of a
+  //! mesh boundary through which photons leave
+  bool DDMCMarginCell(int i3, int i2, int i1) const;
+  //! the fluid's velocity in cell (i3,i2,i1) as the walk reads it: beta in the lab tetrad
+  //! and the Lorentz factor (in general relativity the coordinate drift u^i / u^t and
+  //! u^t); false, and nothing written, when the medium is at rest
+  bool DDMCCellVelocity(int i3, int i2, int i1, Real beta[3], Real &gam) const;
+  //! gamma beta along axis in cell (i3,i2,i1): the drift per unit comoving path
+  Real DDMCCellGammaBeta(int i3, int i2, int i1, int axis) const;
+  //! what a face crossing of energy we in the direction sign along axis leaves in
+  //! the cell: its flux, and the radiation force
+  void DDMCHopDeposit(int type, int i3, int i2, int i1, int axis, Real sign, Real we,
+                      Real chi);
   //! scatterings by cell optical half-width, bin k holding [2^(k-4), 2^(k-3))
   static const int NSCATBINS = 20;
   int64_t scat_tau_hist[NSCATBINS];
@@ -781,8 +979,9 @@ public:
   // Flat spacetime only: (gamma, gamma*beta^i) in the orthonormal frame, so consumers
   // divide by vel(...,0) to get beta^i. Unallocated in GR.
   AthenaArray<Real> vel;
-  // General relativity only: the primitive (relative) three-velocity uu^i of the frame
-  // the comoving tetrad is built on.
+  // General relativity only: the coordinate spatial four-velocity u^i, at the cell's
+  // center, of the frame the comoving tetrad is built on (FluidFourVelocity completes
+  // it with u^t at the point of use).
   AthenaArray<Real> uprim;
   AthenaArray<Real> bcc;
   AthenaArray<Real> boost_cmv;
@@ -806,8 +1005,6 @@ public:
   //! the random-walk step: the whole path, isotropic, at one energy
   void UpdateMomentsMRW(Photon *pphot, Real ct, Real energy, const Real beta[3], Real gam,
                         int ip);
-  void UpdateMomentsAcceleration(Photon *pphot, Real dl, Real pl, Real k1, Real k2,
-                                 Real k3,Real etau, int ip);
   void NormalizeMoments(bool normalize);
   //! Fold the scattering-moment contribution into moments_scat_error
   void FlushScatError();
@@ -876,14 +1073,6 @@ public:
   void ComputeFreeFreePrefactor();
   void SetNormalObserver();
   void ComputeTransformations();
-  void TransformToComoving(Photon *pphot, int ips, int ipe);
-  void TransformToCoordinate(Photon *pphot, int ips, int ipe);
-  Real FrequencyShiftComoving(Photon *pphot, int ips);
-  // The same, given the metric pair at the photon; in general relativity this is the
-  // body and the first overload evaluates the pair, outside it the pair is not needed
-  // and the first overload is called.
-  Real FrequencyShiftComoving(Photon *pphot, int ip, const Real gcov[4][4],
-                              const Real gcon[4][4]);
   void UserWorkAfterTransfer(int etype);
 
 private:

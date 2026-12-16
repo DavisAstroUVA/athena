@@ -39,6 +39,7 @@ namespace {
   bool tnorm;
   Real logemin, logemax;
   Real abh, mbh, r_hor;
+  Real metric_spin, metric_mass;  // <coord> a and m, read once for CartesianKerrSchild
   Real dcut = 1.e-20;   // code units
   Real tcut = 1.e20;    // Kelvin
   Real heabund = 0.09; // helium abundance by number
@@ -158,6 +159,8 @@ void MonteCarloBlock::MonteCarloProblemGenerator(ParameterInput *pin) {
 
 void Mesh::InitUserMeshData(ParameterInput *pin) {
 
+  metric_spin = pin->GetReal("coord", "a");
+  metric_mass = pin->GetReal("coord", "m");
   EnrollUserMetric(CartesianKerrSchild);
 }
 
@@ -168,7 +171,7 @@ void Mesh::InitUserMeshData(ParameterInput *pin) {
 //! - pin: parameters
 //! Outputs: (none)
 //! Notes:
-//! - the primitives and the cell-centred field come from the athdf snapshot named by
+//! - the primitives and the cell-centered field come from the athdf snapshot named by
 //!   <problem>/input_filename, or by <montecarlo>/grid_from_file when the grid was built
 //!   from that snapshot.  MCReadSnapshotBlock locates the variables by name, so the
 //!   layout does not have to be described here.
@@ -448,7 +451,7 @@ void FillEscapeLocal(MonteCarloBlock *pmcb) {
 
 // Escape probabilities from the file escape_table.py wrote: one variable per energy
 // band on the snapshot's block structure, plus the band edges.  Each escape-table group
-// takes the band holding its centre, clamped at the ends.  The file's block order is the
+// takes the band holding its center, clamped at the ends.  The file's block order is the
 // snapshot's, so the grid file's index map applies.
 void ReadEscapeFile(MonteCarloBlock *pmcb) {
 #ifdef HDF5OUTPUT
@@ -497,7 +500,7 @@ void ReadEscapeFile(MonteCarloBlock *pmcb) {
   HDF5ReadRealArray(escape_file.c_str(), "pesc", 5, start_file, count_file, 4,
                     start_mem, count_mem, pesc);
 
-  // group -> band by the group's centre energy
+  // group -> band by the group's center energy
   std::vector<int> band(ng);
   for (int l=0; l<ng; ++l) {
     const Real ec = std::exp(0.5*(pmc->escape_lne(l) + pmc->escape_lne(l+1)));
@@ -586,7 +589,7 @@ void ExcludeCells(MonteCarloBlock *pmcb) {
 // Function for defining Cartesian Kerr-Schild metric
 // Inputs:
 //   x, y, z: Cartesian Kerr-Schild coordinates
-//   pin: input parameters
+//   pin: unused; <coord> a and m are read once in InitUserMeshData
 // Outputs:
 //   g, g_inv: covariant and contravariant metric components set
 //   dg_dx, dg_dy, dg_dz: spatial derivatives of covariant metric components set
@@ -595,9 +598,8 @@ void CartesianKerrSchild(Real x, Real y, Real z, ParameterInput *pin,
     AthenaArray<Real> &g, AthenaArray<Real> &g_inv, AthenaArray<Real> &dg_dx,
     AthenaArray<Real> &dg_dy, AthenaArray<Real> &dg_dz) {
 
-  // Extract inputs
-  Real a = pin->GetReal("coord", "a");
-  Real m = pin->GetReal("coord", "m");
+  Real a = metric_spin;
+  Real m = metric_mass;
 
   // Calculate scalar quantities
   Real a2 = SQR(a);

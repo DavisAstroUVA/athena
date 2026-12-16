@@ -24,7 +24,7 @@ Every block records the wall time its transport sweeps take, and the module adds
 time to the mesh's per-block cost. The mesh's balancer then redistributes blocks across
 ranks so that the predicted cost of the busiest rank is as small as possible, and the
 module moves the photons resident on a block, its moment arrays and its random-number
-state along with it. Costs are measured, not modelled, so the first transport of a run
+state along with it. Costs are measured, not modeled, so the first transport of a run
 starts with whatever layout the mesh built, and every later decision uses what the
 previous transport actually cost.
 
@@ -107,7 +107,7 @@ Key & Default & Meaning \\
 \key{lb\_min\_gain} & 0.05 & Required fractional improvement of the predicted busiest
   rank for a redistribution to be taken, between intervals and mid-transport. \\
 \key{lb\_partition} & \key{optimal} & Contiguous partition of the block list:
-  \key{optimal} minimises the busiest rank exactly; \key{greedy} is the mesh's
+  \key{optimal} minimizes the busiest rank exactly; \key{greedy} is the mesh's
   cheaper heuristic. \\
 \key{lb\_cost\_decay} & 1.0 & After a check that keeps the layout, multiply the
   accumulated costs by this. Below 1 it forgets old cost so a change in where the work

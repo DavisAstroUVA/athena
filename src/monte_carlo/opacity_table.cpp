@@ -250,7 +250,7 @@ void OpacityTable::Read(ParameterInput *pin) {
     ATHENA_ERROR(msg);
   }
   std::string nfree_name = pin->GetOrAddString("opacitytable", "nfree_file", "");
-  if (nfree_name == "none") nfree_name = "";  // the spelling a deck can override from
+  if (nfree_name == "none") nfree_name = "";  // the spelling an input file can override from
   if (table_ne && nfree_name.empty()) {
     std::stringstream msg;
     msg << "### FATAL ERROR in OpacityTable::Read" << std::endl
@@ -736,7 +736,7 @@ Real OpacityTable::FreeFree(Real temp, Real rho, Real energy) const {
 // Gauss-Legendre in ln nu for both the numerator and the denominator, so the ratio is
 // exact for an opacity constant across the group and good to 1e-7 for a power law over
 // the groups' factor of 1.33.  Where B_nu underflows across the whole group (deep in the
-// Wien tail) the value at the geometric centre is returned; nothing is emitted there.
+// Wien tail) the value at the geometric center is returned; nothing is emitted there.
 
 Real OpacityTable::FreeFreeGroupMean(Real elo, Real ehi, Real temp, Real rho) const {
   const Real la = std::log(elo), lb = std::log(ehi);

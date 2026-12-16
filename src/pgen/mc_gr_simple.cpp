@@ -21,6 +21,7 @@
 #include "../mesh/mesh.hpp"
 #include "../monte_carlo/montecarlo.hpp"
 #include "../monte_carlo/photon.hpp"
+#include "../monte_carlo/photon_frames.hpp"
 #include "../monte_carlo/photonpusher.hpp"
 #include "../monte_carlo/tetrad.hpp"
 
@@ -355,7 +356,7 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin){
 
 void MonteCarloBlock::FinalizePhoton(Photon *pphot, int ip) {
 
-  TransformToComoving(pphot,ip,ip);
+  TransformToComoving(this, pphot, ip, ip);
 
 }
 
@@ -402,7 +403,7 @@ void InsideHorizon(MonteCarloBlock *pmcb, Photon *pphot, PhotonPusher *ppusher, 
     printf("Photon absorbed inside horizon at r=%g\n",x1);
   }
 
-  // Record how far the cell-centred four-velocity misses being a unit vector where it is
+  // Record how far the cell-centered four-velocity misses being a unit vector where it is
   // actually used.  vel was normalized against the metric at the cell center; contracting
   // it with the metric here is exactly what FrequencyShiftComoving and the two transform
   // routines do, so this is the error they inherit, not a synthetic one.

@@ -208,22 +208,22 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
   ttransport = 0.;
   boosts = pin->GetOrAddBoolean("montecarlo","boosts",false);
   polarized = GetMCPolarizationFlag(pin->GetOrAddString("montecarlo","polarized","none"));
-  acceleration = pin->GetOrAddBoolean("randomwalk","enable",false);
+  mrw = pin->GetOrAddBoolean("randomwalk","enable",false);
   // MCCoord::dmin, the smallest cell width, is built for the MRW acceleration.  A user
   // hook can want it for its own reasons -- mc_hotjupiter's core skipping compares the
   // cell's comoving line optical depth against a threshold -- and reading an array that
   // was never allocated segfaults, so a problem generator that needs it asks here rather
   // than turning MRW on as a side effect.
   compute_dmin = pin->GetOrAddBoolean("montecarlo","compute_dmin",false);
-  accel_tau = pin->GetOrAddReal("randomwalk","tau",20.);
-  accel_face_tau = pin->GetOrAddReal("randomwalk","face_tau",5.);
-  accel_pmax = pin->GetOrAddReal("randomwalk","pmax",0.);
+  mrw_tau = pin->GetOrAddReal("randomwalk","tau",20.);
+  mrw_face_tau = pin->GetOrAddReal("randomwalk","face_tau",5.);
+  mrw_pmax = pin->GetOrAddReal("randomwalk","pmax",0.);
   {
     std::string dom = pin->GetOrAddString("randomwalk","domain","cell");
     if (dom == "cell") {
-      accel_domain = MRW_DOMAIN_CELL;
+      mrw_domain = MRW_DOMAIN_CELL;
     } else if (dom == "sphere") {
-      accel_domain = MRW_DOMAIN_SPHERE;
+      mrw_domain = MRW_DOMAIN_SPHERE;
     } else {
       std::stringstream msg;
       msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
@@ -231,12 +231,36 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
       ATHENA_ERROR(msg);
     }
   }
+  // the Kompaneets table serves the random walk and the DDMC lattice; either block
+  // names it
   kgreens_file = pin->GetOrAddString("randomwalk","kgreens_file","");
+  if (pin->DoesParameterExist("ddmc","kgreens_file"))
+    kgreens_file = pin->GetString("ddmc","kgreens_file");
   kgreens = nullptr;
-  mrw = nullptr;
+  mrw_tables = nullptr;
   optab = nullptr;
-  if (acceleration) mrw = new MRWTables;
-  accel_report = pin->GetOrAddBoolean("randomwalk","report",false);
+  if (mrw) mrw_tables = new MRWTables;
+  mrw_report = pin->GetOrAddBoolean("randomwalk","report",false);
+  // discrete diffusion; its checks against the other choices follow the scattering
+  ddmc = pin->GetOrAddBoolean("ddmc","enable",false);
+  ddmc_tau = pin->GetOrAddReal("ddmc","tau",3.);
+  ddmc_albedo_min = pin->GetOrAddReal("ddmc","albedo_min",0.);
+  ddmc_margin = pin->GetOrAddInteger("ddmc","margin",1);
+  ddmc_hop_redshift = pin->GetOrAddBoolean("ddmc","hop_redshift",true);
+  {
+    std::string rb = pin->GetOrAddString("ddmc","emergence","asymptotic");
+    if (rb == "asymptotic") {
+      ddmc_emergence = DDMC_EMERGE_ASYMPTOTIC;
+    } else if (rb == "isotropic") {
+      ddmc_emergence = DDMC_EMERGE_ISOTROPIC;
+    } else {
+      std::stringstream msg;
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc>/emergence must be asymptotic or isotropic, not " << rb << std::endl;
+      ATHENA_ERROR(msg);
+    }
+  }
+  ddmc_report = pin->GetOrAddBoolean("ddmc","report",false);
   verbose = pin->GetOrAddBoolean("montecarlo", "verbose", true);
   lb_report = pin->GetOrAddBoolean("loadbalancing", "report", false);
   raytrace_flag = pin->GetOrAddBoolean("montecarlo", "raytrace", false);
@@ -244,16 +268,40 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
     general_pusher_flag = true;
   else
     general_pusher_flag = pin->GetOrAddBoolean("montecarlo","general_pusher",false);
+  {
+    // the sampler of the resonance kernel's parallel atom velocity
+    const std::string us = pin->GetOrAddString("montecarlo","upar_sampler","seon");
+    if (us == "zheng") {
+      SetVelocityParallelSampler(UPAR_ZHENG);
+    } else if (us == "seon") {
+      SetVelocityParallelSampler(UPAR_SEON);
+    } else {
+      std::stringstream msg;
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<montecarlo>/upar_sampler must be zheng or seon, not " << us << std::endl;
+      ATHENA_ERROR(msg);
+    }
+  }
   scattering_meth = GetScatteringFlag(pin->GetOrAddString("montecarlo","scattering",
                                                           "none"));
-  // The random-walk step with Compton scattering draws the photon's energy change from
-  // the Kompaneets Green's function table, so the table has to be there
-  if (acceleration && scattering_meth == SCATCOMP) {
+  if (mrw && scattering_meth == SCATRES) {
+    std::stringstream msg;
+    msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+        << "the random walk (<randomwalk> enable) has no step for resonance scattering; "
+        << "use the frequency lattice, <ddmc> enable with line = lya" << std::endl;
+    ATHENA_ERROR(msg);
+  }
+  // the frequency lattice of a resonance line, read once the scattering is known
+  SetupDDMCLine(pin);
+  // The random-walk step and the DDMC lattice's dwell with Compton scattering draw the
+  // photon's energy change from the Kompaneets Green's function table, so the table
+  // has to be there
+  if ((mrw || ddmc) && scattering_meth == SCATCOMP) {
     if (kgreens_file.empty()) {
       std::stringstream msg;
       msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
-          << "the random walk with Compton scattering needs <randomwalk> kgreens_file"
-          << std::endl;
+          << "Compton scattering under <randomwalk> or <ddmc> needs kgreens_file in "
+          << "either block" << std::endl;
       ATHENA_ERROR(msg);
     }
     kgreens = new KompaneetsTable;
@@ -264,6 +312,66 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
                 << kgreens->YMin() << " .. " << kgreens->YMax() << ", xi "
                 << kgreens->XiMin() << " .. " << kgreens->XiMax() << ", "
                 << kgreens->nq << " levels" << std::endl;
+  }
+  if (ddmc) {
+    // What this build of the DDMC lattice covers: gray leakage with Thomson, isotropic or
+    // Compton scattering in the legacy pushers; it does not combine with the random
+    // walk, whose domain it contains
+    std::stringstream msg;
+    if (mrw) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> enable and <randomwalk> enable do not combine" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (general_pusher_flag && IsPolarized(polarized)) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> enable under the general pusher does not carry polarization"
+          << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (ddmc_line == DDMC_LINE_NONE && scattering_meth != SCATTHOM
+        && scattering_meth != SCATISO && scattering_meth != SCATCOMP) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> enable needs <montecarlo> scattering = thomson, isotropic or "
+          << "compton, or <ddmc> line = lya with scattering = resonance or user"
+          << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (!(ddmc_tau >= 2.)) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> tau = " << ddmc_tau
+          << "; the conversion probability exceeds 1 below "
+          << "a cell depth of 1.9, so the threshold must be at least 2" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (!(ddmc_albedo_min >= 0. && ddmc_albedo_min < 1.)) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> albedo_min = " << ddmc_albedo_min
+          << " must lie in [0, 1)" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (ddmc_margin < 0) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> margin = " << ddmc_margin << " must be 0 or more" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    // the margin is counted from a block's own faces, so it cannot reach past a block
+    const RegionSize &bsize = pmesh->my_blocks(0)->block_size;
+    int block_width = bsize.nx1;
+    if (bsize.nx2 > 1) block_width = std::min(block_width, bsize.nx2);
+    if (bsize.nx3 > 1) block_width = std::min(block_width, bsize.nx3);
+    if (ddmc_margin > block_width) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> margin = " << ddmc_margin << " exceeds the width of a mesh block ("
+          << block_width << " cells)" << std::endl;
+      ATHENA_ERROR(msg);
+    }
+    if (ddmc_albedo_min > 0. && ddmc_line != DDMC_LINE_NONE) {
+      msg << "### FATAL ERROR in MonteCarlo constructor" << std::endl
+          << "<ddmc> albedo_min applies to the gray lattice, not to line = lya"
+          << std::endl;
+      ATHENA_ERROR(msg);
+    }
   }
   // Which metric the module integrates on.  Must come before SetGeometryTag and before
   // any MonteCarloBlock is constructed.
@@ -355,6 +463,19 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
   // then broadcasts it
   MPI_Bcast(&ncells, sizeof(int64_t), MPI_BYTE, 0, MPI_COMM_WORLD);
 #endif
+
+  // The Compton cross-section table, before any block reads it.  Every rank builds a
+  // share of the rows and gathers the rest, so this is a collective call.
+  if (scattering_meth == SCATCOMP) {
+    int comptonio = pin->GetOrAddInteger("montecarlo","comptonio",1);
+    if (Globals::my_rank == 0) {
+      if (comptonio > 0)
+        std::cout << "Creating table for Compton cross section." << std::endl;
+      else
+        std::cout << "Reading in table for Compton cross section." << std::endl;
+    }
+    GenerateComptonTable(comptonio);
+  }
 
   // Create MonteCarloBlock for each MeshBlock for this process
   nblocal = pmy_mesh->nblocal;
@@ -469,7 +590,7 @@ MonteCarlo::MonteCarlo(ParameterInput *pin, Mesh *pmesh) {
 MonteCarlo::~MonteCarlo() {
 
   delete kgreens;
-  delete mrw;
+  delete mrw_tables;
   delete optab;
   delete pmcout;
   delete pexch;
@@ -897,12 +1018,15 @@ void MonteCarlo::Initialize(ParameterInput *pin) {
     pmcb->nmrw = pmcb->nmrw_decline = 0;
     pmcb->nmrw_scat = 0.;
     for (int b=0; b<MonteCarloBlock::NMRWDECLINE; ++b) pmcb->nmrw_declined[b] = 0;
+    for (int b=0; b<NDDMCCOUNT; ++b) pmcb->nddmc[b] = 0;
+    pmcb->nddmc_scat = 0.;
     for (int b=0; b<MonteCarloBlock::NSCATBINS; ++b) pmcb->scat_tau_hist[b] = 0;
     pmcb->wesc_sum = pmcb->wesc_sq = 0.;
     pmcb->loop_max_size = loop_max;
 
     // Call problem generators for Monte Carlo
     pmcb->MonteCarloProblemGenerator(pin);
+    pmcb->BuildDDMCRates(); // the hook may have set accel_mask
   }
 
   // Costs from an earlier run on this mesh, so the first transport is already balanced
@@ -955,7 +1079,7 @@ void MonteCarlo::SetCoordinateSystem(ParameterInput *pin) {
           << "Set <montecarlo>/mc_coord to one of: kerr_schild_cartesian, snake."
           << std::endl
           << "Note that this previously defaulted to kerr_schild_cartesian; set that "
-          << "explicitly to reproduce the old behaviour." << std::endl;
+          << "explicitly to reproduce the old behavior." << std::endl;
       ATHENA_ERROR(msg);
     }
     coord_system = implied;
@@ -989,7 +1113,7 @@ void MonteCarlo::SetCoordinateSystem(ParameterInput *pin) {
   }
 
   // The pusher is chosen from the coordinate system, not from general_pusher_flag: the
-  // MonteCarloBlock constructor honours the flag only for Cartesian and spherical-polar
+  // MonteCarloBlock constructor honors the flag only for Cartesian and spherical-polar
   // and builds a GeneralPusher unconditionally for everything else.  The flag still
   // selects the four-vector storage convention and gates the polarization and frame
   // machinery, so the two must agree.  Reject rather than silently correct: the flag also
@@ -1439,9 +1563,9 @@ void MonteCarlo::DistributeSamples(int etype) {
                 << std::endl;
     std::cout << "Minimum weight: " << my_blocks(0)->minweight << std::endl;
     if (wwin_top > 0. || wwin_bottom > 0.)
-      std::cout << "Weight window: split above " << wwin_top << " x centre into at most "
-                << wwin_max_split << ", roulette below " << wwin_bottom << " x centre, "
-                << (wwin_energy ? "centre per energy group" : "centre per cell")
+      std::cout << "Weight window: split above " << wwin_top << " x center into at most "
+                << wwin_max_split << ", roulette below " << wwin_bottom << " x center, "
+                << (wwin_energy ? "center per energy group" : "center per cell")
                 << (wwin_interp ? ", interpolated" : "") << std::endl;
     if (stretch != 1.) {
       std::cout << "Path stretching: extinction x " << stretch
@@ -1539,8 +1663,12 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
   // Update MC blocks if needed
   for (int nb=0; nb<nblocal; nb++) {
     MonteCarloBlock *pmcb = my_blocks(nb);
-    // dynamic MC: (re)initialize the fluid-derived arrays for this cycle
-    if (dynamic) SetupBlockFromFluid(pmcb);
+    // dynamic MC: (re)initialize the fluid-derived arrays for this cycle, then the
+    // lattice, which reads the velocities and the problem generator's accel_mask
+    if (dynamic) {
+      SetupBlockFromFluid(pmcb);
+      pmcb->BuildDDMCRates();
+    }
     // Reset the photon boundary state for this transport, in both modes.
     pmcb->pphot->ClearBoundary();
     // reset counters
@@ -1550,6 +1678,8 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
     pmcb->nmrw = pmcb->nmrw_decline = 0;
     pmcb->nmrw_scat = 0.;
     for (int b=0; b<MonteCarloBlock::NMRWDECLINE; ++b) pmcb->nmrw_declined[b] = 0;
+    for (int b=0; b<NDDMCCOUNT; ++b) pmcb->nddmc[b] = 0;
+    pmcb->nddmc_scat = 0.;
     for (int b=0; b<MonteCarloBlock::NSCATBINS; ++b) pmcb->scat_tau_hist[b] = 0;
     pmcb->wesc_sum = pmcb->wesc_sq = 0.;
   }
@@ -1591,6 +1721,8 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
     pmcb->nmrw = pmcb->nmrw_decline = 0;
     pmcb->nmrw_scat = 0.;
     for (int b=0; b<MonteCarloBlock::NMRWDECLINE; ++b) pmcb->nmrw_declined[b] = 0;
+    for (int b=0; b<NDDMCCOUNT; ++b) pmcb->nddmc[b] = 0;
+    pmcb->nddmc_scat = 0.;
     for (int b=0; b<MonteCarloBlock::NSCATBINS; ++b) pmcb->scat_tau_hist[b] = 0;
       pmcb->wesc_sum = pmcb->wesc_sq = 0.;
       pmcb->lb_time = 0.0;
@@ -1673,6 +1805,10 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
     int64_t nesc = 0, nabs = 0, ndes = 0, nscat = 0, nrem = 0, nsplit = 0, nroul = 0;
     int64_t nmrw = 0, nmrw_decline = 0, nabs_first = 0;
     Real wesc_sum = 0., wesc_sq = 0., nmrw_scat = 0.;
+    int64_t nddmc[NDDMCCOUNT], nddmc_cells = 0, nddmc_cells_jump = 0, nddmc_nodes = 0;
+    int64_t nddmc_core_partial = 0;
+    Real nddmc_scat = 0., ddmc_core_edge_sum = 0.;
+    for (int b=0; b<NDDMCCOUNT; ++b) nddmc[b] = 0;
     int64_t scat_hist[MonteCarloBlock::NSCATBINS];
     for (int b=0; b<MonteCarloBlock::NSCATBINS; ++b) scat_hist[b] = 0;
     int64_t declined[MonteCarloBlock::NMRWDECLINE];
@@ -1688,6 +1824,13 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
       nmrw += pmcb->nmrw;
       nmrw_decline += pmcb->nmrw_decline;
       nmrw_scat += pmcb->nmrw_scat;
+      for (int b=0; b<NDDMCCOUNT; ++b) nddmc[b] += pmcb->nddmc[b];
+      nddmc_scat += pmcb->nddmc_scat;
+      nddmc_cells += pmcb->nddmc_cells;
+      nddmc_cells_jump += pmcb->nddmc_cells_jump;
+      nddmc_nodes += pmcb->nddmc_nodes;
+      nddmc_core_partial += pmcb->nddmc_core_partial;
+      ddmc_core_edge_sum += pmcb->ddmc_core_edge_sum;
       for (int b=0; b<MonteCarloBlock::NSCATBINS; ++b) scat_hist[b] += pmcb->scat_tau_hist[b];
       for (int b=0; b<MonteCarloBlock::NMRWDECLINE; ++b) declined[b] += pmcb->nmrw_declined[b];
       wesc_sum += pmcb->wesc_sum;
@@ -1714,6 +1857,13 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
     MPI_Allreduce(MPI_IN_PLACE,&nmrw,1,MPI_INT64_T,MPI_SUM,MPI_COMM_WORLD);
     MPI_Allreduce(MPI_IN_PLACE,&nmrw_decline,1,MPI_INT64_T,MPI_SUM,MPI_COMM_WORLD);
     MPI_Allreduce(MPI_IN_PLACE,&nmrw_scat,1,MPI_ATHENA_REAL,MPI_SUM,MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE,nddmc,NDDMCCOUNT,MPI_INT64_T,MPI_SUM,MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE,&nddmc_scat,1,MPI_ATHENA_REAL,MPI_SUM,MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE,&nddmc_cells,1,MPI_INT64_T,MPI_SUM,MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE,&nddmc_cells_jump,1,MPI_INT64_T,MPI_SUM,MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE,&nddmc_nodes,1,MPI_INT64_T,MPI_SUM,MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE,&nddmc_core_partial,1,MPI_INT64_T,MPI_SUM,MPI_COMM_WORLD);
+    MPI_Allreduce(MPI_IN_PLACE,&ddmc_core_edge_sum,1,MPI_ATHENA_REAL,MPI_SUM,MPI_COMM_WORLD);
     MPI_Allreduce(MPI_IN_PLACE,scat_hist,MonteCarloBlock::NSCATBINS,MPI_INT64_T,MPI_SUM,
                   MPI_COMM_WORLD);
     MPI_Allreduce(MPI_IN_PLACE,declined,MonteCarloBlock::NMRWDECLINE,MPI_INT64_T,MPI_SUM,
@@ -1743,13 +1893,53 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
       if (wwin_top > 0. || wwin_bottom > 0.)
         std::cout << "weight window: " << nsplit << " copies made, " << nroul
                   << " samples rouletted" << std::endl;
-      if (acceleration)
+      if (mrw)
         std::cout << "random walk: " << nmrw << " steps standing for " << nmrw_scat
                   << " scatterings, " << nmrw_decline << " declined (no frame "
                   << declined[MRW_DECLINE_FRAME] << ", too thin " << declined[MRW_DECLINE_THIN]
                   << ", outside Kompaneets " << declined[MRW_DECLINE_COMPTON]
                   << ", no budget " << declined[MRW_DECLINE_BUDGET] << ", other "
                   << declined[MRW_DECLINE_OTHER] << ")" << std::endl;
+      if (ddmc || ddmc_report) {
+        std::cout << "discrete diffusion: " << nddmc_cells << " cells ("
+                  << nddmc_cells_jump << " at level jumps";
+        if (ddmc_line != DDMC_LINE_NONE) {
+          std::cout << ", " << nddmc_nodes << " nodes of " << ddmc_line_nbin << " bins, "
+                    << nddmc_core_partial << " with the core edge inside the core bin";
+          if (nddmc_core_partial > 0)
+            std::cout << " (mean edge " << ddmc_core_edge_sum/nddmc_core_partial
+                      << " reference Doppler widths)";
+        }
+        std::cout << "), " << nddmc[DDMC_DWELL] << " dwells standing for " << nddmc_scat
+                  << " scatterings, " << nddmc[DDMC_HOP] << " hops and "
+                  << nddmc[DDMC_ADVECT] << " advective crossings ("
+                  << nddmc[DDMC_HOP_BLOCK] << " through block faces";
+        if (ddmc_line != DDMC_LINE_NONE)
+          std::cout << ", " << nddmc[DDMC_HOP_FREQ] << " in frequency";
+        std::cout << "); converted " << nddmc[DDMC_CONVERT_FACE] << " at faces, "
+                  << nddmc[DDMC_CONVERT_BIRTH]
+                  << " at flight start; returned " << nddmc[DDMC_RETURN];
+        if (ddmc_line != DDMC_LINE_NONE)
+          std::cout << " (" << nddmc[DDMC_RETURN_FREQ] << " in frequency)";
+        std::cout << ", emerged "
+                  << nddmc[DDMC_EMERGED] << " (" << nddmc[DDMC_EMERGED_JUMP]
+                  << " through level jumps, " << nddmc[DDMC_EMERGED_ADVECT]
+                  << " by advection";
+        if (ddmc_line != DDMC_LINE_NONE)
+          std::cout << ", " << nddmc[DDMC_EMERGED_FREQ] << " in frequency";
+        std::cout << "), released " << nddmc[DDMC_RELEASE]
+                  << ", budget stops " << nddmc[DDMC_STOP] << ", P clamped "
+                  << nddmc[DDMC_PCLAMP];
+        if (scattering_meth == SCATCOMP)
+          std::cout << "; Kompaneets guards declined " << nddmc[DDMC_DECLINE]
+                    << " conversions and released " << nddmc[DDMC_RELEASE_ENERGY]
+                    << " walkers";
+        if (ddmc_albedo_min > 0.)
+          std::cout << "; albedo floor declined " << nddmc[DDMC_DECLINE_ALBEDO]
+                    << " conversions and released " << nddmc[DDMC_RELEASE_ALBEDO]
+                    << " walkers";
+        std::cout << std::endl;
+      }
       if (optab != nullptr) {
         // Which cells the table served and which fell off its grid: this decides whether
         // a run used the tabulated opacity or the analytic one
@@ -1779,7 +1969,7 @@ void MonteCarlo::RunMonteCarlo(Outputs *pouts, Mesh *pmesh,
                     << std::endl;
         }
       }
-      if (accel_report) {
+      if (mrw_report || ddmc_report) {
         // the share of the analog scatterings by the optical half-width of their cell
         int64_t tot = 0;
         for (int b=0; b<MonteCarloBlock::NSCATBINS; ++b) tot += scat_hist[b];
@@ -2096,8 +2286,9 @@ void MonteCarlo::SetupBlockFromFluid(MonteCarloBlock *pmcb) {
   pmcb->GetDensity();
   pmcb->GetTemperature();
   pmcb->GetNumberDensity();
+  // ComputeFreeFreePrefactor and BuildOpacityTables
+  // called after temperature and number densities have been set
   pmcb->ComputeFreeFreePrefactor();
-  // after the number densities: a problem generator's number-density hook may mask cells
   pmcb->BuildOpacityTables();
   if (boosts) {
     pmcb->GetVelocity();
@@ -2222,6 +2413,8 @@ MonteCarloBlock *MonteCarlo::RebuildArrival(MeshBlock *pmb, ParameterInput *pin,
     pmcb->nmrw = pmcb->nmrw_decline = 0;
     pmcb->nmrw_scat = 0.;
     for (int b=0; b<MonteCarloBlock::NMRWDECLINE; ++b) pmcb->nmrw_declined[b] = 0;
+    for (int b=0; b<NDDMCCOUNT; ++b) pmcb->nddmc[b] = 0;
+    pmcb->nddmc_scat = 0.;
     for (int b=0; b<MonteCarloBlock::NSCATBINS; ++b) pmcb->scat_tau_hist[b] = 0;
   pmcb->loop_max_size = ComputeLoopMax();
   // The problem generator runs before the payload is unpacked, exactly as at startup:
@@ -2233,6 +2426,7 @@ MonteCarloBlock *MonteCarlo::RebuildArrival(MeshBlock *pmb, ParameterInput *pin,
   // must rebuild it in UserWorkAfterRebalance or refuse balancing, as the readers with
   // per-lid opacity tables do.
   pmcb->MonteCarloProblemGenerator(pin);
+  pmcb->BuildDDMCRates();
   pmcb->UnpackFromTransfer(payload.ib, payload.rb, payload.sb);
   return pmcb;
 }

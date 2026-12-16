@@ -3,7 +3,7 @@
 **Status (2026-10-22): the pages are written; awaiting review and the first push.** Every
 existing page is updated, the nine new pages and the sidebar are in the clone, the six
 method write-ups are on the wiki as PDFs under `pdf/`, CLAUDE.md is reduced to rules and
-pointers, and `opacity_table_guide.md` is retired in favour of the Table Opacities page.
+pointers, and `opacity_table_guide.md` is retired in favor of the Table Opacities page.
 The LaTeX sources stay in `doc/monte_carlo/` as the sources of the PDFs (pandoc is not
 installed here, so they were not converted; the pages were written from them). Work went on
 the `wiki_update` branch of the code repository and in the wiki clone at

@@ -6,7 +6,7 @@ Part B replaces the "Python Analysis Tools for Lists and Spectra" section in ful
 
 Formatting in Google Docs: put each block in a code block (Insert > Building blocks >
 Code block, choose "Unformatted" or "Plain text"), or select the lines and set the font
-to Courier New with a light grey paragraph shading. One command per line, with no prompt
+to Courier New with a light gray paragraph shading. One command per line, with no prompt
 character, so that a triple-click selects exactly one command and a drag selects the
 block. Where a command spans two lines it ends in a backslash, which the shell accepts
 as a continuation when pasted whole.
@@ -84,7 +84,7 @@ make clean
 make
 ```
 
-Submitting, watching and cancelling a job:
+Submitting, watching and canceling a job:
 
 ```
 sbatch slurm.athena
@@ -309,7 +309,7 @@ plot_image.py prob.out1.img --iinc 15 --logc
 
 plots one plane: `--iinc` picks the inclination bin, with cos i increasing with the index
 (15 is the most face-on of 16 bins over -1 to 1; 7 the most edge-on), `--ie` the energy
-band, `--logc` a logarithmic colour scale, `--vmin` and `--vmax` its limits, and `--type`
+band, `--logc` a logarithmic color scale, `--vmin` and `--vmax` its limits, and `--type`
 the quantity (intensity by default, or q, u, v, polfrac and polangle for polarized runs,
 with `-p` drawing polarization bars every `--step` pixels). `analyze_images.ipynb` does
 both steps from its `make_params` and `plot_params` dictionaries.

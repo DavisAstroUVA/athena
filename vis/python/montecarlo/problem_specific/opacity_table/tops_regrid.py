@@ -5,7 +5,7 @@ that is uniform in log T and log rho, extrapolating off the TOPS table where
 needed, and test the extrapolation by hold-out.
 
 Input is the raw TOPS results page (the long text file saved from
-aphysics2.lanl.gov, containing the WARNING block, the grey "Rosseland and
+aphysics2.lanl.gov, containing the WARNING block, the gray "Rosseland and
 Planck opacities and free electrons" blocks and the "Multigroup opacities"
 blocks).
 
@@ -32,7 +32,7 @@ below the edge   : at fixed T, power law in rho for the absorption part,
                    --alpha-clip.  Rosseland keeps electron scattering as a
                    floor, capped at the edge value so the extrapolation is
                    continuous:
-                     grey   sigma_T n_e/rho / (1 + (T/T0)^p), T0 and p fitted
+                     gray   sigma_T n_e/rho / (1 + (T/T0)^p), T0 and p fitted
                             to TOPS's own edge values (close to Buchler &
                             Yueh 1976);
                      groups sigma_T n_e/rho x (1 + a kT/m_e c^2)(1 - b h nu/m_e c^2),
@@ -40,7 +40,7 @@ below the edge   : at fixed T, power law in rho for the absorption part,
 above T_max      : fixed rho; continue each field's measured slope in T over
                    the top --tslope-rows rows (default).  --highT ff uses the
                    free-free shape kappa_nu ~ T^-1/2 (1 - exp(-h nu/kT)) per
-                   group and T^-3.5 for the grey means.
+                   group and T^-3.5 for the gray means.
 below T_min      : clamp to the lowest row.
 
 See README.md for motivation, validation results and caveats.
@@ -98,8 +98,8 @@ class TopsTable:
     ----------
     T, T_keV  : (nT,) temperatures [K], [keV]
     rho       : (nrho,) requested densities [g/cm^3]
-    E_lo      : (nfre,) group lower bounds [keV]; E_hi, E_c upper bound, centre
-    F         : (nf, nT, nrho) fields: [grey Ross, grey Planck,
+    E_lo      : (nfre,) group lower bounds [keV]; E_hi, E_c upper bound, center
+    F         : (nf, nT, nrho) fields: [gray Ross, gray Planck,
                 Ross group 0..nfre-1, Planck group 0..nfre-1]
     is_ross   : (nf,) bool
     nfree     : (nT, nrho) free electrons per atom
@@ -166,15 +166,15 @@ class TopsTable:
                   file=sys.stderr)
             self.abar, self.X_H, self.Z_full = 1.3, 0.7, None
 
-        # grey blocks
-        greyR = np.full((nT, nr), np.nan)
-        greyP = np.full((nT, nr), np.nan)
+        # gray blocks
+        grayR = np.full((nT, nr), np.nan)
+        grayP = np.full((nT, nr), np.nan)
         self.nfree = np.full((nT, nr), np.nan)
         for k, l in enumerate(lines):
             if l.lstrip().startswith('Density') and 'Ross opa' in l and 'T=' in l:
                 j = it[float(l.split('T=')[1])]
                 blk = np.array([lines[k + 1 + i].split()[:4] for i in range(nr)], dtype=float)
-                greyR[j], greyP[j], self.nfree[j] = blk[:, 1], blk[:, 2], blk[:, 3]
+                grayR[j], grayP[j], self.nfree[j] = blk[:, 1], blk[:, 2], blk[:, 3]
 
         # multigroup blocks
         try:
@@ -206,7 +206,7 @@ class TopsTable:
         if self.Z_full is None:
             self.Z_full = float(np.nanmax(self.nfree))
         deficit = np.maximum(self.Z_full - self.nfree, 0.0)
-        self.F = np.concatenate([greyR[None], greyP[None], mgR, mgP, deficit[None]])
+        self.F = np.concatenate([grayR[None], grayP[None], mgR, mgP, deficit[None]])
         if np.isnan(self.F).any():
             raise SystemExit(f'{path}: {np.isnan(self.F).sum()} missing table values')
         self.nf = self.F.shape[0]
@@ -215,10 +215,10 @@ class TopsTable:
         self.is_ross[0] = True
         self.is_ross[2:2 + ng] = True
 
-        # In clamped cells TOPS fills every group with the grey mean, so the
+        # In clamped cells TOPS fills every group with the gray mean, so the
         # per-group values there are not the edge values.
         c = self.clamped
-        self.mg_clamped_is_grey = bool(c.any() and
+        self.mg_clamped_is_gray = bool(c.any() and
             np.allclose(self.F[2:2 + ng][:, c], self.F[0][c]) and
             np.allclose(self.F[2 + ng:2 + 2 * ng][:, c], self.F[1][c]))
 
@@ -227,7 +227,7 @@ class TopsTable:
         self.log_sigma_edge = np.log10(self.rho_min * self.nfree_edge / self.T ** 1.5)
 
         # Electron scattering: Thomson x N_free/Abar x 1/(1+(T/T0)^p).  At the
-        # edge above ~1e6 K the grey Rosseland mean is pure scattering, so fit
+        # edge above ~1e6 K the gray Rosseland mean is pure scattering, so fit
         # T0, p there; fall back to Buchler & Yueh if that is not possible.
         self.kn_T0, self.kn_p, self.kn_fitted = 4.5e8, 0.86, False
         thom = SIGMA_T_OVER_MU * self.nfree_edge / self.abar
@@ -269,8 +269,8 @@ class TopsTable:
 
     def kes_fields(self, T, nfree):
         """Electron-scattering opacity [cm^2/g] for every field (0 for Planck).
-        Grey Rosseland: Thomson x thermal relativistic reduction (fitted).
-        Rosseland groups: Thomson x group_scat_shape (fitted); unlike the grey
+        Gray Rosseland: Thomson x thermal relativistic reduction (fitted).
+        Rosseland groups: Thomson x group_scat_shape (fitted); unlike the gray
         mean these rise slightly with T."""
         th = SIGMA_T_OVER_MU * nfree / self.abar
         out = np.zeros(self.nf)
@@ -309,17 +309,17 @@ class TopsTable:
                 i0 = self._edge_index(j)
                 logr = np.insert(logr, 0, le)
                 edge = self.F[:, j, i0:i0 + 1].copy()
-                if self.mg_clamped_is_grey:
-                    edge[2:self.i_nfree] = np.nan   # only grey means and N_free are genuine
+                if self.mg_clamped_is_gray:
+                    edge[2:self.i_nfree] = np.nan   # only gray means and N_free are genuine
                 vals = np.concatenate([edge, vals], axis=1)
                 nfr = np.insert(nfr, 0, self.nfree[j, i0])
         return logr, vals, nfr
 
     def field_label(self, f):
         if f == 0:
-            return 'grey Rosseland'
+            return 'gray Rosseland'
         if f == 1:
-            return 'grey Planck'
+            return 'gray Planck'
         g = (f - 2) % self.nfre
         kind = 'Ross' if f < 2 + self.nfre else 'Planck'
         return f'{kind} group {g} ({self.E_c[g]:.3g} keV)'
@@ -328,9 +328,9 @@ class TopsTable:
         g = self.nfre
         return OrderedDict([
             ('Planck groups', np.arange(2 + g, 2 + 2 * g)),
-            ('Planck grey', np.array([1])),
+            ('Planck gray', np.array([1])),
             ('Ross groups', np.arange(2, 2 + g)),
-            ('Ross grey', np.array([0])),
+            ('Ross gray', np.array([0])),
             ('N_free', np.array([self.i_nfree])),
         ])
 
@@ -440,7 +440,7 @@ class Model:
             h = opt.alpha_smooth // 2
             for k, r in enumerate(self.rows):
                 r.alpha = np.median(A[max(0, k - h):k + h + 1], axis=0)
-        # group centre energies for each field (nan for grey)
+        # group center energies for each field (nan for gray)
         g = tab.nfre
         self.E_field = np.full(tab.nf, np.nan)
         self.E_field[2:2 + g] = tab.E_c
@@ -452,7 +452,7 @@ class Model:
         r = T / b.T
         tab, opt = self.tab, self.opt
         kes_T = b.kes.copy()
-        kes_T[0] *= tab.kn(T) / tab.kn(b.T)                      # grey Rosseland
+        kes_T[0] *= tab.kn(T) / tab.kn(b.T)                      # gray Rosseland
         g = tab.nfre
         kes_T[2:2 + g] *= tab.group_scat_shape(T) / tab.group_scat_shape(b.T)
         a = np.maximum(vb - b.kes[:, None], 0.0)
@@ -676,13 +676,13 @@ def cmd_info(args):
         lr = (np.log10(tab.rho_min) - 1.5 * np.log10(tab.T))[tab.edge_known]
         print(f'                 log10(rho_min / T^1.5) ranges {lr.min():.4f} to {lr.max():.4f} '
               '(differs only where N_free < its high-T value)')
-    if tab.mg_clamped_is_grey:
-        print('clamped cells   : per-group values are copies of the grey mean '
-              '(not edge values); only grey edge values are used')
+    if tab.mg_clamped_is_gray:
+        print('clamped cells   : per-group values are copies of the gray mean '
+              '(not edge values); only gray edge values are used')
     j = tab.nT - 1
     src = 'fitted to TOPS edge' if tab.kn_fitted else 'Buchler & Yueh default'
     print(f'scattering      : sigma_T n_e/rho / (1 + (T/{tab.kn_T0:.3g} K)^{tab.kn_p:.3f})  ({src})')
-    print(f'                  at T = {tab.T[j]:.3g} K: TOPS edge grey Ross = '
+    print(f'                  at T = {tab.T[j]:.3g} K: TOPS edge gray Ross = '
           f'{tab.F[0, j, tab._edge_index(j)]:.4f}, '
           f'formula = {tab.kes_fields(tab.T[j], tab.nfree_edge[j])[0]:.4f}')
     src = 'fitted to TOPS' if tab.gs_fitted else 'default'
@@ -805,8 +805,8 @@ def plot_regrid(path, tab, model, T_out, rho_out, vals, codes):
     im = ax[0].pcolormesh(lr, lt, codes, shading='auto', cmap='tab10', vmin=0, vmax=10)
     ax[0].set_title('branch: 0 table, 1 <edge, 2 >Tmax, 3 both, 4 <Tmin', fontsize=10)
     fig.colorbar(im, ax=ax[0])
-    for a, f, name in [(ax[1], 1, r'grey Planck $\log_{10}\kappa_P$'),
-                       (ax[2], 0, r'grey Rosseland $\log_{10}\kappa_R$')]:
+    for a, f, name in [(ax[1], 1, r'gray Planck $\log_{10}\kappa_P$'),
+                       (ax[2], 0, r'gray Rosseland $\log_{10}\kappa_R$')]:
         im = a.pcolormesh(lr, lt, np.log10(vals[f]), shading='auto', cmap='viridis')
         fig.colorbar(im, ax=a)
         a.set_title(name)
@@ -942,7 +942,7 @@ def cmd_holdout(args):
         ('fit 0.35, relax 2 dex', variant(fit_decades=0.35, alpha_relax=2.0)),
     ])
     print(f'Errors exclude groups with h nu > {args.max_x:g} kT (Wien tail) and the '
-          'per-group values TOPS copies from the grey mean in clamped cells.')
+          'per-group values TOPS copies from the gray mean in clamped cells.')
     figdata = {}
     for cut in args.cut:
         res, perT = holdout_low_rho(tab, low_methods, cut, args.max_x)
@@ -991,7 +991,7 @@ def plot_holdout(path, tab, figdata, cuts):
         ax[-1].plot(tab.E_c, v, label=name, marker='.', lw=1)
     ax[-1].set_xscale('log')
     ax[-1].set_yscale('log')
-    ax[-1].set_xlabel('group centre [keV]')
+    ax[-1].set_xlabel('group center [keV]')
     ax[-1].set_ylabel(r'median $|\Delta\log_{10}\kappa_P|$')
     ax[-1].set_title('high-T hold-out')
     ax[-1].legend(fontsize=8)

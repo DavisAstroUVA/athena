@@ -11,6 +11,7 @@
 
 #include "montecarlo.hpp"
 #include "photon.hpp"
+#include "photon_frames.hpp"
 #include "photonpusher.hpp"
 #include "../mesh/mesh.hpp"
 
@@ -30,6 +31,8 @@ GeneralPusher::GeneralPusher(MonteCarloBlock *pmcb)
   step_par = pmy_mcb->stepsize;
   acon_valid = false;
   metric_valid = false;
+  face_axis_ = -1;
+  face_up_ = false;
   polarized_ = IsPolarized(pmy_mcb->pmy_mc->polarized);
   // A coordinate system whose Connect leaves components untouched would otherwise have
   // them read as whatever was on the stack, which is silent and looks like a physics bug.
@@ -65,13 +68,22 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
   for (int ip=ips; ip<=ipe; ip++) {
     // check if photon is on this block
     if (!IsOnBlock(pphot,ip)) continue;
+    // Each pass of this loop is one flight, repeated only for a photon that converted
+    // to diffusion during it (a walker that emerges starts a fresh flight), so with
+    // ddmc off it runs once.
+    Real tauremaining = 0.;
+    bool first_pass = true;
+    do {
+    // convert and walk a photon on the DDMC lattice.  A walker moves only by hops, so
+    // false (still a walker: absorbed, buffered elsewhere or out of time) means no
+    // flight
+    if (ddmc_ && !DDMCBeforeFlight(pphot, pran, ip, first_pass)) break;
+    first_pass = false;
     // budget of mean free paths for this flight; a photon arriving from another block
     // carries what was left, which is zero when its interaction point lies on this block
-    Real tauremaining = (pphot->taup[ip] >= 0.) ? pphot->taup[ip] : GetOpticalDepth(pran);
+    tauremaining = (pphot->taup[ip] >= 0.) ? pphot->taup[ip] : GetOpticalDepth(pran);
     Real step = StepSize(pphot,ip);
     //printf("step %g\n",step);
-    Real path_length;
-    Real k1, k2, k3;
     // Steps already taken in this free flight, plus the ones taken here.  Counted in a
     // local so it stays in a register across a body that calls out to AdvanceStep,
     // UpdateMoments and UserWorkInMove.
@@ -80,7 +92,7 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
 
     // set total extinction coefficient
     Real chi = abs_tau ? pphot->scp[ip] : (pphot->scp[ip] + pphot->acp[ip]);
-    // nothing cached carries over from the previous photon
+    // nothing cached carries over from the previous photon or flight
     acon_valid = false;
     metric_valid = false;
     // Cell the opacities were last computed for.  Starts invalid so that the first step
@@ -109,50 +121,25 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
       // Whatever left the opacities behind -- emission, or a coherent scatter that turned
       // the photon without recomputing them -- they cannot be assumed current on entry.
       if (!pmcb->shift_unity) {
-        UpdateOpacities(pphot,pmcb,ip);
+        UpdateOpacities(pphot,ip);
         chi = abs_tau ? pphot->scp[ip] : (pphot->scp[ip] + pphot->acp[ip]);
       } else if (pphot->i1p[ip] != oi1 || pphot->i2p[ip] != oi2
                  || pphot->i3p[ip] != oi3) {
-        UpdateOpacities(pphot,pmcb,ip);
+        UpdateOpacities(pphot,ip);
         chi = abs_tau ? pphot->scp[ip] : (pphot->scp[ip] + pphot->acp[ip]);
         oi1 = pphot->i1p[ip]; oi2 = pphot->i2p[ip]; oi3 = pphot->i3p[ip];
       }
-      bool accel_success = false;
       // multiplier of the step that ends the flight, applied once the step is known not
       // to have left the domain
       Real interact_alpha = 1.;
 
-      Real dl_face = 0.;
-      if ((acceleration) && (resonance)) {
-        // Get distance from photon to closest cell face
-        Real dw3, dw2, dw1;
-        Real dx3f = fabs(pcoord->x3f(pphot->i3p[ip]) - pcoord->x3f(pphot->i3p[ip] + 1));
-        Real dx2f = fabs(pcoord->x2f(pphot->i2p[ip]) - pcoord->x2f(pphot->i2p[ip] + 1));
-        Real dx1f = fabs(pcoord->x1f(pphot->i1p[ip]) - pcoord->x1f(pphot->i1p[ip] + 1));
-        Real x1v = (pcoord->x1f(pphot->i1p[ip]) + pcoord->x1f(pphot->i1p[ip] + 1))/2.;
-        Real x2v = (pcoord->x2f(pphot->i2p[ip]) + pcoord->x2f(pphot->i2p[ip] + 1))/2.;
-        dw3 = dx3f * x1v * sin(x2v);
-        dw2 = dx2f * x1v;
-        Real dmin0 = std::min(dx1f, dw2);
-        dl_face = std::min(dmin0, dw3); // Distance to nearest face
-
-        Real tauacc = 1000.; //BCM: make this an input parameter
-        // Try to perform MRW acceleration if optical depth is large enough
-        if (dl_face*l_cgs*chi > tauacc) {
-          MRWResonanceAcceleration(pphot,pran,dl_face,tauacc,path_length,k1,k2,k3,ip);
-          accel_success = true;
-          // the photon has been relocated, so the cached connection no longer applies
-          acon_valid = false;
-          metric_valid = false;
-        }
-      }
       // MRW acceleration for electron scattering
-      if (acceleration && !resonance && MRWTrigger(pphot,ip,chi)
+      if (mrw_ && !resonance && MRWTrigger(pphot,ip,chi)
           && MRWStep(pphot,pran,ip)) {
         acon_valid = false;
         metric_valid = false;
         if (pphot->statp[ip] != EVOLVING) break;
-        UpdateOpacities(pphot,pmcb,ip);
+        UpdateOpacities(pphot,ip);
         chi = abs_tau ? pphot->scp[ip] : (pphot->scp[ip] + pphot->acp[ip]);
         oi1 = pphot->i1p[ip]; oi2 = pphot->i2p[ip]; oi3 = pphot->i3p[ip];
         tauremaining = GetOpticalDepth(pran);
@@ -162,9 +149,14 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
         if (ptraj != NULL) ptraj->AddToTrajectory(pphot,ip);
         continue;
       }
-      if (!accel_success) {// Acceleration not triggered - take standard step
+      // whether the step taken is the one to the nearest face, for the lattice's test
+      // of that face
+      bool face_step = false;
+      {
         // Stop at the nearest cell face
-        step = std::min(step, FaceStep(pphot,ip));
+        const Real fstep = FaceStep(pphot,ip);
+        face_step = (fstep <= step);
+        step = std::min(step, fstep);
         Real tau_step = chi * l_cgs * step * pphot->ep[ip];
         const Real alpha = StretchFactor(pphot,ip,chi,step * pphot->ep[ip]);
         if (tauremaining > alpha * tau_step) { // Photon hasn't yet reached tauremaining
@@ -177,8 +169,11 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
           AdvanceStep(pphot,step,ip);
           tauremaining = 0.;
           interact_alpha = alpha;
+          face_step = false;
         }
         pphot->dtp[ip] -= pphot->ep[ip] * step / c_code;
+        // the lab path of the step, for the user work
+        dl = step * pphot->ep[ip];
         // Update moments
         if (pmcb->call_moments) {
           Real dl_cgs = step * pphot->ep[ip] * l_cgs;
@@ -191,14 +186,30 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
           }
         }
         ApplyStretch(pphot,ip,alpha,tau_step);
-      } else {
-        // Photon has been given a new position on sphere of radius dl_face
-        // Set exit parameters and continue the loop over photons
-        step = dl_face;
-        tauremaining = 0.;
-        if (pmcb->call_moments) {
-          // SWD needs to use correct dl here
-          pmcb->UpdateMomentsAcceleration(pphot,step,path_length,k1,k2,k3,1.,ip);
+      }
+
+      // discrete diffusion: a face into a diffusion cell converts or returns the photon
+      // instead of crossing.  The face is the one the step aimed at, when the geodesic
+      // did carry the photon across it; the step's user work runs first, as it does in
+      // the Cartesian pusher, and a lattice event moves the photon, so the caches do
+      // not survive it
+      bool user_done = false;
+      if (ddmc_ && face_step && pphot->statp[ip] == EVOLVING && AcrossFace(pphot,ip)) {
+        acon_valid = false;
+        metric_valid = false;
+        if (UserWorkInMove != NULL) UserWorkInMove(pmcb,pphot,this,ip);
+        if (ptraj != NULL) ptraj->AddToTrajectory(pphot,ip);
+        user_done = true;
+        bool ascend[3] = {false, false, false};
+        ascend[face_axis_] = face_up_;
+        if (pphot->statp[ip] == EVOLVING
+            && DDMCFaceTest(pphot,pran,ip,face_axis_,ascend)) {
+          if (pphot->ddmcp[ip] != 0 || pphot->statp[ip] != EVOLVING) break;
+          // returned into its cell with new opacities for the new direction
+          chi = abs_tau ? pphot->scp[ip] : (pphot->scp[ip] + pphot->acp[ip]);
+          oi1 = pphot->i1p[ip]; oi2 = pphot->i2p[ip]; oi3 = pphot->i3p[ip];
+          step = StepSize(pphot,ip);
+          continue;
         }
       }
 
@@ -225,19 +236,22 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
       step = StepSize(pphot,ip);
 
       // Perform any user work
-      if (UserWorkInMove != NULL) UserWorkInMove(pmcb,pphot,this,ip);
-      // SWD: put here for now, may need additional flag
-      if (ptraj != NULL) ptraj->AddToTrajectory(pphot,ip);
+      if (!user_done) {
+        if (UserWorkInMove != NULL) UserWorkInMove(pmcb,pphot,this,ip);
+        // SWD: put here for now, may need additional flag
+        if (ptraj != NULL) ptraj->AddToTrajectory(pphot,ip);
+      }
 
     } // end of photon integration
+    pphot->nmvp[ip] = nmv0 + iter;
+    pmy_mcb->lb_nstep += iter;
+    } while (ddmc_ && pphot->ddmcp[ip] != 0 && pphot->statp[ip] == EVOLVING); // passes
 
-
+    // a walker's flight state was set when it was made one
+    if (!ddmc_ || pphot->ddmcp[ip] == 0) pphot->taup[ip] = tauremaining;
     // Retire a photon whose free flight has run past the cap.  nmvp carries across Move
     // calls and blocks, which is what it takes to bound a flight; it is reset at each
     // scattering, in TransferPhotonsOnBlock.
-    pphot->nmvp[ip] = nmv0 + iter;
-    pphot->taup[ip] = tauremaining;
-    pmy_mcb->lb_nstep += iter;
     // This photon is done with whatever cell it was in, so the scattering-moment
     // contribution held back for it becomes one squared term in the error.
     pmy_mcb->FlushPendingErrors();
@@ -253,44 +267,18 @@ void GeneralPusher::Move(Photon *pphot, int ips, int ipe) {
 }
 
 //----------------------------------------------------------------------------------------
-//! \fn void GeneralPusher::UpdateOpacities(Photon *pphot, MonteCarloBlock *pmcb, int ip)
-//! \brief update opacities after a photon has changed cells
+//! \fn Real GeneralPusher::ComovingShift(Photon *pphot, int ip)
+//! \brief the factor from the lab energy to the comoving one at the photon's position
+//!        and direction, with the metric pair the last step ended with
 
-void GeneralPusher::UpdateOpacities(Photon *pphot, MonteCarloBlock *pmcb, int ip) {
-
-    if (pphot->statp[ip] == EVOLVING) {
-    // Opacities need to be calculated using comoving frame energy and then transformed
-    // back to Eulerian frame when Lorentz Transformations are enabled.
-    Real shift;
-    int i1 = pphot->i1p[ip];
-    int i2 = pphot->i2p[ip];
-    int i3 = pphot->i3p[ip];
-    if (pmcb->boosts || pmcb->tetrads) {
-      // Shift photon energy to comoving frame.  The metric pair at the photon is the one
-      // the last step ended with, so hand it over rather than have the shift recompute it.
-      Real x[4], gcov[4][4], gcon[4][4];
-      x[IMC0] = pphot->x0p[ip];
-      x[IMC1] = pphot->x1p[ip];
-      x[IMC2] = pphot->x2p[ip];
-      x[IMC3] = pphot->x3p[ip];
-      MetricPairAt(x, gcov, gcon);
-      shift = pmy_mcb->FrequencyShiftComoving(pphot, ip, gcov, gcon);
-      pphot->ep[ip] *= shift;
-      // compute opacities in comoving frame
-      pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb,pphot,ip);
-      pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb,pphot,ip);
-      // Shift energy back to Eulerian frame
-      pphot->ep[ip] /= shift;
-      // Shift opaciteis to Eulerian frame
-      pphot->acp[ip] *= shift;
-      pphot->scp[ip] *= shift;
-    } else {
-      // No distinction between comovinng frame and eulerian frame
-      pphot->acp[ip] = pmcb->AbsorptionOpacity(pmcb,pphot,ip);
-      pphot->scp[ip] = pmcb->ScatteringOpacity(pmcb,pphot,ip);
-    }
-
-  }
+Real GeneralPusher::ComovingShift(Photon *pphot, int ip) {
+  Real x[4], gcov[4][4], gcon[4][4];
+  x[IMC0] = pphot->x0p[ip];
+  x[IMC1] = pphot->x1p[ip];
+  x[IMC2] = pphot->x2p[ip];
+  x[IMC3] = pphot->x3p[ip];
+  MetricPairAt(x, gcov, gcon);
+  return FrequencyShiftComoving(pmy_mcb, pphot, ip, gcov, gcon);
 }
 
 // Compiled only with MC_VERLET_DK (photon.hpp): the dk*p columns it advances are not
@@ -704,7 +692,8 @@ void GeneralPusher::AdvanceStep(Photon *pphot, Real step, int ip) {
 //----------------------------------------------------------------------------------------
 //! \fn Real GeneralPusher::FaceStep(Photon *pphot, int ip)
 //! \brief the affine step that attemps to carry the photon just across the nearest face
-//!        of its cell along its current wavevector, in the straight-line estimate
+//!        of its cell along its current wavevector, in the straight-line estimate; the
+//!        face is recorded in face_axis_ and face_up_
 
 Real GeneralPusher::FaceStep(Photon *pphot, int ip) {
   const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
@@ -713,14 +702,37 @@ Real GeneralPusher::FaceStep(Photon *pphot, int ip) {
   const Real lo[3] = {pcoord->x1f(i1), pcoord->x2f(i2), pcoord->x3f(i3)};
   const Real hi[3] = {pcoord->x1f(i1+1), pcoord->x2f(i2+1), pcoord->x3f(i3+1)};
   Real s = HUGE_NUMBER, cross = HUGE_NUMBER;
+  face_axis_ = -1;
   for (int m=0; m<3; ++m) {
     if (k[m] == 0.) continue;
     const Real d = ((k[m] > 0.) ? (hi[m] - x[m]) : (lo[m] - x[m]))/k[m];
-    if (d > 0.) s = std::min(s, d);
+    if (d > 0. && d < s) {
+      s = d;
+      face_axis_ = m;
+      face_up_ = (k[m] > 0.);
+    }
     cross = std::min(cross, (hi[m] - lo[m])/std::fabs(k[m]));
   }
   // Just across, so that the cell update sees the crossing
   return s + 1.e-9*cross;
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn bool GeneralPusher::AcrossFace(Photon *pphot, int ip) const
+//! \brief whether the photon lies beyond the face FaceStep last aimed at, outside its
+//!        cell on that side
+
+bool GeneralPusher::AcrossFace(Photon *pphot, int ip) const {
+  if (face_axis_ < 0) return false;
+  const int i1 = pphot->i1p[ip], i2 = pphot->i2p[ip], i3 = pphot->i3p[ip];
+  if (face_axis_ == 0)
+    return face_up_ ? (pphot->x1p[ip] >= pcoord->x1f(i1+1))
+                    : (pphot->x1p[ip] < pcoord->x1f(i1));
+  if (face_axis_ == 1)
+    return face_up_ ? (pphot->x2p[ip] >= pcoord->x2f(i2+1))
+                    : (pphot->x2p[ip] < pcoord->x2f(i2));
+  return face_up_ ? (pphot->x3p[ip] >= pcoord->x3f(i3+1))
+                  : (pphot->x3p[ip] < pcoord->x3f(i3));
 }
 
 //----------------------------------------------------------------------------------------

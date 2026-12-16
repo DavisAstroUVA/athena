@@ -1,12 +1,12 @@
 """
 Theory for the uniform isothermal Compton sphere (src/pgen/mc_sphere_isoth.cpp): the
 constants and composition the code uses, the diffusion escape-path distributions for a
-point source at the centre, the free-free absorption parameter of the Kompaneets Green's
+point source at the center, the free-free absorption parameter of the Kompaneets Green's
 function, and the escaping spectrum predicted by convolving the Green's function with the
 escape-path distribution.
 
 Conventions.  tau is the Thomson optical depth of the sphere, tau_path the Thomson optical
-path a photon has travelled (its geometric path times n_e sigma_T), x = h nu / k T,
+path a photon has traveled (its geometric path times n_e sigma_T), x = h nu / k T,
 theta = k T / m_e c^2 and y = theta tau_path.  The dimensionless diffusion time is
 t = pi^2 tau_path / (3 tau^2), so that the slowest mode of the absorbing sphere decays as
 exp(-t).
@@ -60,7 +60,7 @@ def diffusion_time(tau_path, tau):
 
 def escape_cdf_absorbing(tau_path, tau, nmax=200):
     """
-    Probability that a photon born at the centre has reached the sphere by Thomson path
+    Probability that a photon born at the center has reached the sphere by Thomson path
     tau_path, absorbing boundary: 1 - 2 sum (-1)^(n+1) Y^(n^2), Y = exp(-t).
     """
     t = np.atleast_1d(diffusion_time(tau_path, tau)).astype(float)
@@ -80,7 +80,7 @@ def escape_cdf_absorbing(tau_path, tau, nmax=200):
 
 class MixedBoundaryEscape:
     """
-    Escape-path distribution for a point source at the centre of a sphere of depth tau
+    Escape-path distribution for a point source at the center of a sphere of depth tau
     with the mixed boundary condition tan(lambda) = lambda/(1 - 1.5 tau): the
     eigenvalues are found once and the CDF and PDF evaluated by summing the series.
     """

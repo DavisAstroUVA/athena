@@ -99,10 +99,11 @@ void FromScatteringBasis(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
 //
 //   n = k-hat in E,   l = normalize(z - (z.n) n),   r = n x l,
 //
-// with z the third spatial leg of E.  That is the meridian plane containing the frame's
-// z axis and the photon direction, which is the convention ScatterThomsonPolarized reads
-// off the stored components (see polarization.hpp).  l goes into e_(1) because
-// StokesToTensor puts I+Q there, i.e. Q > 0 means polarization along the meridian.
+// with z the third spatial basis vector of E.  That is the meridian plane containing the
+// frame's z axis and the photon direction, which is the convention
+// ScatterThomsonPolarized reads off the stored components (see polarization.hpp).  l goes
+// into e_(1) because StokesToTensor puts I+Q there, i.e. Q > 0 means polarization along
+// the meridian.
 //
 // Returns false only when the stored direction has no magnitude.  A photon exactly along
 // the frame's z axis, where the meridian is undefined, gets MeridianPair's deterministic
@@ -127,9 +128,9 @@ static bool MeridianBasis(MonteCarloBlock *pmcb, Photon *pphot, int ip,
   if (nmag <= TINY_NUMBER) return false;
   for (int i = 0; i < 3; ++i) n[i] /= nmag;
 
-  // the scattering routines read Q and U against the comoving frame's own third leg
-  const Real zleg[3] = {0.0, 0.0, 1.0};
-  return MeridianPair(n, zleg, lhat, rhat);
+  // the scattering routines read Q and U against the comoving frame's own z axis
+  const Real zhat[3] = {0.0, 0.0, 1.0};
+  return MeridianPair(n, zhat, lhat, rhat);
 }
 
 //----------------------------------------------------------------------------------------
@@ -139,20 +140,20 @@ static bool MeridianBasis(MonteCarloBlock *pmcb, Photon *pphot, int ip,
 //   l = normalize(zref - (zref.n) n),   r = n x l,
 //
 // Split out so that both the frame and the axis within it can be chosen by the caller: the
-// scattering routines want the comoving frame's own third leg, while the outputs want a
-// single physical direction shared by every photon.  zref is given in the same tetrad
-// components as n and must be a unit vector.
+// scattering routines want the comoving frame's own third basis vector, while the outputs
+// want a single physical direction shared by every photon.  zref is given in the same
+// tetrad components as n and must be a unit vector.
 //
 // When n is parallel to zref the meridian plane is undefined, and every caller needs a
 // pair anyway: the scattering routines read and write Stokes parameters against it on
 // both sides of a scatter, and returning nothing left the coherency tensor stale for a
 // photon scattered exactly along the axis.  The pair returned is the limit of the generic
 // formula approached along the phi = 0 meridian, l -> -sign(zref.n) x-hat with x-hat the
-// frame's first leg, which is also the convention ScatterThomsonPolarized falls back to
-// when its own azimuth is undefined (phio = 0 for sin(theta) = 0).  Any fixed choice
-// would close the round trip; this one is continuous with the neighbouring directions.
-// Should n be parallel to the first leg as well -- impossible while it is also parallel
-// to zref, but guarded -- the second leg is used instead.
+// frame's first basis vector, which is also the convention ScatterThomsonPolarized falls
+// back to when its own azimuth is undefined (phio = 0 for sin(theta) = 0).  Any fixed
+// choice would close the round trip; this one is continuous with the neighboring
+// directions. Should n be parallel to the first basis vector as well -- impossible while
+// it is also parallel to zref, but guarded -- the second basis vector is used instead.
 
 bool MeridianPair(const Real n[3], const Real zref[3], Real lhat[3], Real rhat[3]) {
 
@@ -254,7 +255,7 @@ static void WriteMeridianStokes(Photon *pphot, int ip, Real ecov[4][4],
 // and the photon is null, the components that come back satisfy |k_spatial| = k^(0).
 //
 // Note that the photon list does not write photons as they are here: PhotonList::
-// AddPhoton rotates them onto the global cartesian legs before writing, so that the
+// AddPhoton rotates them onto the global cartesian axes before writing, so that the
 // wavevector columns and the Stokes parameters -- referenced by CoherencyToObserverStokes
 // to the meridian of the global z axis -- describe the same physical direction in the
 // same frame, and a reader can rebuild that meridian from the file alone.
@@ -295,7 +296,7 @@ bool NormalFrameWavevector(MonteCarloBlock *pmcb, Photon *pphot, int ip,
 // normal observer's z axis and the photon's direction, which is what the outputs write.
 // The frame is the normal (Eulerian) observer at the photon's position, n^mu = -alpha
 // g^{mu t}, rather than the fluid. Q is positive along the meridian containing the
-// frame's third spatial leg
+// frame's third spatial basis vector
 
 void CoherencyToObserverStokes(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
 
@@ -310,14 +311,15 @@ void CoherencyToObserverStokes(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
   if (nmag <= TINY_NUMBER) return;
   Real n[3] = {ktet[IMC1]/nmag, ktet[IMC2]/nmag, ktet[IMC3]/nmag};
 
-  // Reference axis, in tetrad components.  (0,0,1) is the tetrad's third spatial leg,
-  // which is what ConstructTetrad grows from the third coordinate direction: e_z in a
-  // cartesian or cylindrical coordinates, and so already the global z axis there.  In spherical
-  // polar it is e_phi, which rotates with azimuth -- Q and U would then be referenced to a
-  // different physical plane for every photon, they could not be combined across the grid,
-  // and they would not vanish for a photon leaving along the polar axis.  Project the
-  // global z direction into the tetrad instead, so the stored Stokes parameters mean the
-  // same thing everywhere and agree with a spectrum binned on polar_axis.
+  // Reference axis, in tetrad components.  (0,0,1) is the tetrad's third spatial basis
+  // vector, which is what ConstructTetrad grows from the third coordinate direction: e_z
+  // in a cartesian or cylindrical coordinates, and so already the global z axis
+  // there.  In spherical polar it is e_phi, which rotates with azimuth -- Q and U would
+  // then be referenced to a different physical plane for every photon, they could not be
+  // combined across the grid, and they would not vanish for a photon leaving along the
+  // polar axis.  Project the global z direction into the tetrad instead, so the stored
+  // Stokes parameters mean the same thing everywhere and agree with a spectrum binned on
+  // polar_axis.
   Real zref[3] = {0.0, 0.0, 1.0};
   if (pmcb->topology == MCTOPO_SPHERICAL) {
     // z = r cos(theta), so d/dz = cos(theta) d/dr - (sin(theta)/r) d/dtheta

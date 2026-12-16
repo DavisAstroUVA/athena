@@ -100,7 +100,7 @@ bool IsMCRelativistic(MCCoordSystem c) {
 //! \brief true when the coordinate system is integrated with GeneralPusher regardless of
 //!        <montecarlo>/general_pusher
 //!
-//! Mirrors the switch in the MonteCarloBlock constructor, which honours the input flag
+//! Mirrors the switch in the MonteCarloBlock constructor, which honors the input flag
 //! only for Cartesian and spherical-polar and picks GeneralPusher unconditionally for
 //! everything else.  Keep the two in step: general_pusher_flag does not select the
 //! pusher, it selects the four-vector storage convention and gates the polarization and
@@ -1657,7 +1657,7 @@ void MCSnake::Connect(Real x[4], Real gamma[4][4][4]) {
 //! \fn void MCSnake::Tetrad(Real x[4], Real tetrad[4][4])
 //! \brief orthonormal components to coordinate components
 //!
-//! The orthonormal legs aligned with the underlying Minkowski axes are
+//! The orthonormal basis vectors aligned with the underlying Minkowski axes are
 //!   e_(t) = d_t,  e_(x) = d_x + beta d_y,  e_(y) = d_y,  e_(z) = d_z,
 //! which is orthonormal by construction: g(e_x,e_x) = (1+beta^2) - 2beta^2 + beta^2 = 1
 //! and g(e_x,e_y) = -beta + beta = 0.

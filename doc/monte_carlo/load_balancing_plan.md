@@ -392,7 +392,7 @@ decision sequence is identical everywhere.
 
 Mid-transport rebalancing should require `rank_exchange = true` (the default).  The
 legacy per-block protocol keeps persistent `MPI_Irecv`s on neighbor links
-(`photon.cpp:688`) that would have to be cancelled; not worth supporting.
+(`photon.cpp:688`) that would have to be canceled; not worth supporting.
 
 **The sequence, as the mesh drives it.**  The mesh's `LoadBalancingAndAdaptiveMesh
 Refinement` is the entry point in both modes: the main loop calls it every cycle in a

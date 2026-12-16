@@ -2,7 +2,7 @@
 """
 Direct Monte Carlo check of kompaneets_greens with absorption.
 
-Photons start at the centre of a uniform sphere (radius tau in Thomson
+Photons start at the center of a uniform sphere (radius tau in Thomson
 optical depth), undergo exact Compton scattering (Klein-Nishina, in the
 electron rest frame) on relativistic Maxwellian electrons, and are absorbed
 by free-free opacity kappa_ff/kappa_es = theta*lam*a(x), applied as a
@@ -163,7 +163,7 @@ def run_mc(x0, tau, theta, lam, nphot=200000, seed=1, sink=kg.freefree_shape):
 def predict(x0, lam, yph, sedges, sink=kg.freefree_shape, ngrid=400):
     """
     For each photon's y, the solver's integral of P_lam over each ln xf bin
-    (unnormalised: sums to the survival S(y)).  Photons are mapped to a fine
+    (unnormalized: sums to the survival S(y)).  Photons are mapped to a fine
     log grid in y.
     """
     ylo, yhi = yph.min()*0.999, yph.max()*1.001

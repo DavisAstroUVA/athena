@@ -4,7 +4,7 @@ Distribution of the per-photon scattering count over a set of photon lists.
 
 In a resonant-line problem the mean number of scatterings per photon says almost nothing
 about where the time goes: the distribution is heavy-tailed, and a handful of photons that
-happen to be emitted near line centre can carry essentially all of the work while the rest
+happen to be emitted near line center can carry essentially all of the work while the rest
 escape without scattering at all.  This prints the distribution, how concentrated the work
 is in the worst photons, and how much of the elapsed time those photons account for.
 
@@ -103,10 +103,10 @@ def report(ns, el):
 
 
 def report_line(ns, energy):
-    """Escape offset from Lyman alpha line centre against how often a photon scattered."""
+    """Escape offset from Lyman alpha line center against how often a photon scattered."""
     dv = np.abs(C_CGS*(energy - E_LYA)/E_LYA/1.0e5)   # km/s
     print()
-    print("escape offset from Lya line centre:")
+    print("escape offset from Lya line center:")
     edges = (0, 10, 30, 60, 120, 400, np.inf)
     for lo, hi in zip(edges[:-1], edges[1:]):
         m = (dv >= lo) & (dv < hi)

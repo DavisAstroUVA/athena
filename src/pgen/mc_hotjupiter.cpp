@@ -21,6 +21,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <limits>
 #include <vector>
 #include <chrono>
 
@@ -120,8 +121,10 @@ enum EmissionGeometryHJ {VOLUME=0, SURFACE=1};
 void gasdev(MeshBlock *pmb, Real mean, Real sigma, Real &samp);
 
 // Read a two-column stellar spectrum and build the CDF used to sample from it
+// wl_max cuts the table there (the ionizing spectrum at the photoionization threshold)
 void ReadSpectrumToCDF(const std::string& filename, std::vector<Real>& wl,
-                       std::vector<Real>& cdf, Real& itot, Real& emean);
+                       std::vector<Real>& cdf, Real& itot, Real& emean,
+                       Real wl_max = std::numeric_limits<Real>::infinity());
 
 // Invert the spectrum CDF: linear interpolation of wl(cdf) at cdf = u
 Real SampleSpectrumWavelength(const std::vector<Real>& wl, const std::vector<Real>& cdf,
@@ -171,8 +174,9 @@ void GetNH(MonteCarloBlock *pmcb);
 // user function for photon acceleration
 void CoreSkipping(MonteCarloBlock *pmcb, Photon *pphot, PhotonPusher *ppusher, int ip);
 
-// user function to update source terms for coupling to hydro; handles different types
-void UpdateSourceTerms(MonteCarloBlock *pmcb, Photon *pphot,Real energy0, Real weight0,
+// user function to update source terms for coupling to hydro: the Lyman alpha types
+// deposit momentum and no cooling; the ionizing type is left to the module's default
+bool UpdateSourceTerms(MonteCarloBlock *pmcb, Photon *pphot,Real energy0, Real weight0,
                   Real k1p0, Real k2p0, Real k3p0, int ip);
 
 // user moments
@@ -306,26 +310,31 @@ void MeshBlock::UserWorkBeforeOutput(ParameterInput *pin) {
         Real pres_ip = 0.5*( pres_ip1 + pres_i );
         uov(6,k,j,i) = (pres_ip - pres_im) / (r_p - r_m);
 
-        Real t_m = pcoord->x2f(j);
-        Real t_p = pcoord->x2f(j+1);
+        uov(7,k,j,i) = 0.;
+        uov(8,k,j,i) = 0.;
         Real r_c = pcoord->x1v(i);
-        Real pres_j = phydro->w(IPR,k,j,i);
-        Real pres_jm1 = phydro->w(IPR,k,j-1,i);
-        Real pres_jp1 = phydro->w(IPR,k,j+1,i);
-        Real pres_jm = 0.5*( pres_jm1 + pres_j );
-        Real pres_jp = 0.5*( pres_jp1 + pres_j );
-        uov(7,k,j,i) = (pres_jp - pres_jm) / (t_p - t_m) / r_c;
-
-        Real p_m = pcoord->x3f(k);
-        Real p_p = pcoord->x3f(k+1);
-        Real t_c = pcoord->x2v(j);
-        Real sintc = std::sin(t_c);
-        Real pres_k = phydro->w(IPR,k,j,i);
-        Real pres_km1 = phydro->w(IPR,k-1,j,i);
-        Real pres_kp1 = phydro->w(IPR,k+1,j,i);
-        Real pres_km = 0.5*( pres_km1 + pres_k );
-        Real pres_kp = 0.5*( pres_kp1 + pres_k );
-        uov(8,k,j,i) = (pres_kp - pres_km) / (p_p - p_m) / r_c / sintc;
+        if (pmy_mesh->f2) {
+          Real t_m = pcoord->x2f(j);
+          Real t_p = pcoord->x2f(j+1);
+          Real pres_j = phydro->w(IPR,k,j,i);
+          Real pres_jm1 = phydro->w(IPR,k,j-1,i);
+          Real pres_jp1 = phydro->w(IPR,k,j+1,i);
+          Real pres_jm = 0.5*( pres_jm1 + pres_j );
+          Real pres_jp = 0.5*( pres_jp1 + pres_j );
+          uov(7,k,j,i) = (pres_jp - pres_jm) / (t_p - t_m) / r_c;
+        }
+        if (pmy_mesh->f3) {
+          Real p_m = pcoord->x3f(k);
+          Real p_p = pcoord->x3f(k+1);
+          Real t_c = pcoord->x2v(j);
+          Real sintc = std::sin(t_c);
+          Real pres_k = phydro->w(IPR,k,j,i);
+          Real pres_km1 = phydro->w(IPR,k-1,j,i);
+          Real pres_kp1 = phydro->w(IPR,k+1,j,i);
+          Real pres_km = 0.5*( pres_km1 + pres_k );
+          Real pres_kp = 0.5*( pres_kp1 + pres_k );
+          uov(8,k,j,i) = (pres_kp - pres_km) / (p_p - p_m) / r_c / sintc;
+        }
       }
     }
   }
@@ -451,6 +460,16 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin) {
 
   flag_core_skipping = pin->GetOrAddBoolean("problem", "core_skip", false);
   if (flag_core_skipping) {
+    // CoreSkipping runs on every sample the pusher moves, a walker of the frequency
+    // lattice included, whose energy it would reset: the lattice is the core's
+    // acceleration and the two do not combine
+    if (pin->GetOrAddBoolean("ddmc", "enable", false)) {
+      std::stringstream msg;
+      msg << "### FATAL ERROR in MonteCarlo::InitUserMonteCarloData" << std::endl
+          << "<problem>/core_skip does not combine with the frequency lattice "
+          << "(<ddmc> enable); set core_skip = false" << std::endl;
+      throw std::runtime_error(msg.str());
+    }
     // CoreSkipping compares the cell's comoving line optical depth against a threshold,
     // so it reads MCCoord::dmin, which is built only under <montecarlo>/compute_dmin
     if (!compute_dmin) {
@@ -478,9 +497,11 @@ void MonteCarlo::InitUserMonteCarloData(ParameterInput *pin) {
   flag_sample_euv = pin->GetOrAddBoolean("problem", "sample_euv", false);
   if (flag_sample_euv) {
     std::string input_spectrum = pin->GetString("problem", "euv_filename");
-    ReadSpectrumToCDF(input_spectrum, spectrum_euv_wl, spectrum_euv_cdf, spectrum_euv_itot, spectrum_euv_energy);
+    // the table is cut at the photoionization threshold
+    Real wl_edge = MCConstants::c_cgs / pin->GetReal("problem", "numin");
+    ReadSpectrumToCDF(input_spectrum, spectrum_euv_wl, spectrum_euv_cdf, spectrum_euv_itot, spectrum_euv_energy, wl_edge);
     if (report_setup && (Globals::my_rank == 0)) {
-      std::cout << "Sampling euv from finite star:" << std::endl;
+      std::cout << "Sampling euv from finite star (table cut at " << wl_edge*1.e8 << " A):" << std::endl;
       std::cout << "itot: " << spectrum_euv_itot << " [erg/cm^2/s]" << std::endl;
       std::cout << "emean: " << spectrum_euv_energy << " [erg], emean / threshold: " << spectrum_euv_energy/MCConstants::energy_ly_edge << std::endl;
     }
@@ -1123,6 +1144,19 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
 
 
 void MonteCarloBlock::UserWorkAfterTransfer(int etype) {
+  // The module deposits the whole energy of an absorbed ionizing photon (at the
+  // interaction under weight and prob, along the step under tau) and counts the
+  // absorptions in MCNABS. Here we subtrac the energy below the ionization
+  // threshold.
+  if (etype == ion_str) {
+    for (int k=ks; k<=ke; ++k) {
+      for (int j=js; j<=je; ++j) {
+        for (int i=is; i<=ie; ++i) {
+          sourceterms(MCRS0,k,j,i) -= MCConstants::energy_ly_edge * sourceterms(MCNABS,k,j,i);
+        }
+      }
+    }
+  }
   if (!flag_update_nh)
     return;
 
@@ -1981,7 +2015,8 @@ void AccelAbs3(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom, const Pho
 //! Also accumulates total intensity 'itot' and average energy 'emean'.
 
 void ReadSpectrumToCDF(const std::string& filename, std::vector<Real>& wl,
-                       std::vector<Real>& cdf, Real& itot, Real& emean) {
+                       std::vector<Real>& cdf, Real& itot, Real& emean,
+                       Real wl_max) {
   std::ifstream file(filename);
   if (!file.is_open()) {
     throw std::runtime_error("ReadSpectrumToCDF: cannot open file " + filename);
@@ -2015,11 +2050,29 @@ void ReadSpectrumToCDF(const std::string& filename, std::vector<Real>& wl,
   }
   file.close();
 
-  const int nrows = wl.size();
-  if (nrows == 0) {
+  if (wl.size() == 0) {
     throw std::runtime_error("ReadSpectrumToCDF: no valid data in file " + filename);
   }
-  if (nrows < 2) {
+
+  // cut the table at wl_max: the rows beyond it are dropped and the intensity at the
+  // cut, interpolated from the straddling pair, closes the last, shorter interval
+  bool cut = false;
+  Real ilam_cut = 0.;
+  if (wl.back() > wl_max) {
+    int ncut = 0;
+    while (ncut < static_cast<int>(wl.size()) && wl[ncut] <= wl_max) ++ncut;
+    if (ncut == 0) {
+      throw std::runtime_error("ReadSpectrumToCDF: no data below the cut in file " + filename);
+    }
+    ilam_cut = ilam[ncut-1] + (ilam[ncut] - ilam[ncut-1])
+               * (wl_max - wl[ncut-1]) / (wl[ncut] - wl[ncut-1]);
+    wl.resize(ncut);
+    ilam.resize(ncut);
+    cut = true;
+  }
+
+  const int nrows = wl.size();
+  if (nrows + (cut ? 1 : 0) < 2) {
     throw std::runtime_error("ReadSpectrumToCDF: need at least 2 data points for interpolation, found " + std::to_string(nrows));
   }
 
@@ -2036,14 +2089,21 @@ void ReadSpectrumToCDF(const std::string& filename, std::vector<Real>& wl,
     cdf.push_back(cdf[i-1] + 0.5*dlambda*(ilam[i-1] + ilam[i]));
     emean += 0.5*dlambda*(ilam[i-1]/wl[i-1] + ilam[i]/wl[i]);
   }
+  // the partial interval up to the cut
+  if (cut && wl_max > wl.back()) {
+    Real dw = wl_max - wl.back();
+    cdf.push_back(cdf.back() + 0.5*dw*(ilam.back() + ilam_cut));
+    emean += 0.5*dw*(ilam.back()/wl.back() + ilam_cut/wl_max);
+    wl.push_back(wl_max);
+  }
   emean *= MCConstants::h_cgs * MCConstants::c_cgs;
 
   // normalize: CDF runs from 0 to 1
-  itot = cdf[nrows-1];
+  itot = cdf.back();
   if (itot == 0.) {
     throw std::runtime_error("ReadSpectrumToCDF: cdf norm is zero");
   }
-  for (int i=0; i<nrows; ++i) {
+  for (std::size_t i=0; i<cdf.size(); ++i) {
     cdf[i] = cdf[i] / itot;
   }
   emean /= itot;
@@ -2208,32 +2268,15 @@ void CoreSkipping(MonteCarloBlock *pmcb, Photon *pphot, PhotonPusher *ppusher, i
 }
 
 
-void UpdateSourceTerms(MonteCarloBlock *pmcb, Photon *pphot, Real energy0, Real weight0,
+bool UpdateSourceTerms(MonteCarloBlock *pmcb, Photon *pphot, Real energy0, Real weight0,
                   Real k1p0, Real k2p0, Real k3p0, int ip) {
 
-  // if continuous absorption, handle source terms in UpdateMoments()
-  if (pmcb->pmy_mc->absorption_method[pphot->type[ip]] == ABSTAU)
-    return;
+  // The ionizing type takes the module's default update under any absorption method:
+  // the absorbed energy into MCRS0 and the absorptions into MCNABS, from which
+  // UserWorkAfterTransfer takes back the Lyman-edge energy per ionization.
+  if (pphot->type[ip] == ion_str) return false;
 
-
-  // Update sourceterms for ionizing radiation
-  if (energy0 > MCConstants::energy_ly_edge) {
-    Real heat = weight0 * (energy0 - MCConstants::energy_ly_edge);
-    //printf("energy0, weight0: %g %g %g\n", energy0, weight0);
-    if ((std::isinf(heat)) || (std::isnan(heat))) {
-      std::cout << "Warning: UpdateSourceTerms heating is : " << heat << std::endl;
-      pphot->PrintPhoton(ip);
-      pphot->statp[ip] = DESTROYED;
-    } else if (heat >= TINY_NUMBER) {
-      int &i = pphot->i1p[ip];
-      int &j = pphot->i2p[ip];
-      int &k = pphot->i3p[ip];
-      pmcb->sourceterms(MCRS0,k,j,i) += heat;
-      pmcb->sourceterms(MCNABS,k,j,i) += weight0;
-    }
-  }
-
-  // update momentum source terms as usual
+  // Lyman alpha: momentum only, no cooling
   Real k1 = pphot->k1p[ip];
   Real k2 = pphot->k2p[ip];
   Real k3 = pphot->k3p[ip];
@@ -2296,6 +2339,7 @@ void UpdateSourceTerms(MonteCarloBlock *pmcb, Photon *pphot, Real energy0, Real 
     pmcb->sourceterms(MCRS2,k,j,i) -= dp2p;
     pmcb->sourceterms(MCRS3,k,j,i) -= dp3p;
   }
+  return true;
 }
 
 // Boundary Conditions
@@ -2458,8 +2502,9 @@ Real ImplicitNeutralDensity(Real nh, Real na, Real Gamma, Real tempo1e4K, Real d
 }
 
 Real ZeroRecombinationNeutralDensity(Real nh, Real na, Real Gamma, Real dt, Real time_cgs, int lid) {
+
   Real gdt = Gamma * dt * time_cgs;
-  Real update = nh / (gdt - 1.);
+  Real update = nh / (1. + gdt);
 
   // Double-check that the implicit update gives a neutral fraction between 0 and 1 --- NOT guaranteed if dt is large
   Real neutral_frac = update/na;

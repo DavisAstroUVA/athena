@@ -68,10 +68,10 @@ struct VarRef {
 };
 
 //----------------------------------------------------------------------------------------
-//! \struct Catalogue
+//! \struct Catalog
 //! \brief the file's variable list, flattened to name -> (dataset, index)
 
-struct Catalogue {
+struct Catalog {
   std::vector<std::string> name;
   std::vector<std::string> dataset;
   std::vector<int> index;
@@ -175,12 +175,12 @@ std::vector<int> ReadIntArrayAttr(hid_t file, const char *name) {
 #endif  // HDF5OUTPUT
 
 //----------------------------------------------------------------------------------------
-//! \fn Catalogue ReadCatalogue(const std::string &filename)
+//! \fn Catalog ReadCatalog(const std::string &filename)
 //! \brief flatten DatasetNames / NumVariables / VariableNames into
 //!        name -> (dataset, slot)
 
-Catalogue ReadCatalogue(const std::string &filename) {
-  Catalogue cat;
+Catalog ReadCatalog(const std::string &filename) {
+  Catalog cat;
   std::stringstream msg;
 #ifndef HDF5OUTPUT
   msg << "### FATAL ERROR in MCReadSnapshotBlock" << std::endl
@@ -259,14 +259,14 @@ const char *GetMCSnapshotVarsName(MCSnapshotVars v) {
 
 //----------------------------------------------------------------------------------------
 //! \fn void MCReadSnapshotBlock(MeshBlock *pmb, ParameterInput *pin)
-//! \brief fill this block's primitives, and the cell-centred field, from the snapshot
+//! \brief fill this block's primitives, and the cell-centered field, from the snapshot
 
 namespace {
   // The snapshot is opened once per rank, at its first block, and closed after its last.
   struct OpenSnapshot {
     std::string filename;
     bool collective = false;
-    Catalogue cat;
+    Catalog cat;
 #ifdef HDF5OUTPUT
     hid_t file = -1;
 #endif
@@ -341,13 +341,13 @@ void MCReadSnapshotBlock(MeshBlock *pmb, ParameterInput *pin, int max_blocks_per
     }
     snapshot.filename = filename;
     snapshot.collective = collective;
-    snapshot.cat = ReadCatalogue(filename);
+    snapshot.cat = ReadCatalog(filename);
 #ifdef HDF5OUTPUT
     snapshot.file = OpenSnapshotFile(filename, collective);
 #endif
     snapshot.is_open = true;
   }
-  const Catalogue &cat = snapshot.cat;
+  const Catalog &cat = snapshot.cat;
 
   // Locate what we need.  Explicit <problem> keys override the name search, for a file
   // whose variables are spelled in some third way.
@@ -429,8 +429,8 @@ void MCReadSnapshotBlock(MeshBlock *pmb, ParameterInput *pin, int max_blocks_per
     }
   }
 
-  // Cell-centred magnetic field.  Both an Athena++ dump and an AthenaK-derived one store
-  // Bcc, not the face-centred b, and a face-centred field cannot be recovered from it:
+  // Cell-centered magnetic field.  Both an Athena++ dump and an AthenaK-derived one store
+  // Bcc, not the face-centered b, and a face-centered field cannot be recovered from it:
   // there is no unique divergence-free reconstruction.  This fills bcc, which is what the
   // Monte Carlo module reads (MonteCarloBlock::bcc is a shallow slice of it).  Note that
   // Field::CalculateCellCenteredField recomputes bcc from b in ghost zones during
@@ -442,7 +442,7 @@ void MCReadSnapshotBlock(MeshBlock *pmb, ParameterInput *pin, int max_blocks_per
     if (!b1.found || !b2.found || !b3.found) {
       msg << "### FATAL ERROR in MCReadSnapshotBlock" << std::endl
           << "This build has magnetic fields enabled but " << filename << std::endl
-          << "does not carry a cell-centred field (Bcc1/Bcc2/Bcc3)." << std::endl
+          << "does not carry a cell-centered field (Bcc1/Bcc2/Bcc3)." << std::endl
           << "It contains: " << cat.Join() << std::endl;
       ATHENA_ERROR(msg);
     }

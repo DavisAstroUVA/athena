@@ -29,7 +29,7 @@ history of how the scheme arrived at its present form are recorded separately, i
 
 Photon transport is a sweep over MeshBlocks. A photon is pushed until it reaches an
 interaction point, leaves the domain, or leaves its block; in the last case it must be
-handed to the neighbouring block, which may live on another rank. Transport is therefore a
+handed to the neighboring block, which may live on another rank. Transport is therefore a
 sequence of \emph{rounds}, each round pushing every photon that is currently resident and
 then moving those that crossed a block face.
 
@@ -58,7 +58,7 @@ during the send sweep. No message, no handshake.
 
 \item[Rank to rank.] Everything leaving this rank for a given peer, from every block, is
 collected into one buffer per peer by \texttt{MCRankExchange} and sent as one message set.
-A block no longer talks to a neighbouring block across a rank boundary; a rank talks to a
+A block no longer talks to a neighboring block across a rank boundary; a rank talks to a
 rank.
 
 \item[Termination.] A decision, taken by all ranks, that no photon remains anywhere.
@@ -103,8 +103,8 @@ ways that produce no error, only photons delivered with another photon's propert
 \subsection{Peer set}
 
 The set of ranks this one shares a block boundary with is computed once, after the
-neighbour lists are linked. The relation is symmetric --- if a block here neighbours a
-block there, that block neighbours this one --- so both sides agree on the peer set without
+neighbor lists are linked. The relation is symmetric --- if a block here neighbors a
+block there, that block neighbors this one --- so both sides agree on the peer set without
 negotiating it, which is what allows a paired exchange with no discovery step.
 
 The "once" is an assumption that holds only because the module runs as static
@@ -260,7 +260,7 @@ Two details decide whether it works at all. The status test must accept \texttt{
 as well as \texttt{EVOLVING}: a \texttt{Move} ending \texttt{EVOLVING} is one that reached
 an interaction point inside the block, whereas the flight this exists to stop leaves the
 block on every call and ends every one of them \texttt{BUFFERED}. And the count must be
-zeroed for reused photon slots, which are not value-initialised, or a new photon inherits
+zeroed for reused photon slots, which are not value-initialized, or a new photon inherits
 its predecessor's count.
 
 The cap is checked inside the pusher loop, which bounds that loop, and again after it,
@@ -281,7 +281,7 @@ flight. The default is $0$, meaning off, and $n_{\rm rem}$ reports how much was 
 
 A round pushes the photons currently resident, and how many that is sets both the working
 set and the size the exchange buffers grow to. \texttt{loop\_max\_size} caps the photons
-resident on one \emph{block}, so the memory it authorises is that figure multiplied by the
+resident on one \emph{block}, so the memory it authorizes is that figure multiplied by the
 number of blocks a rank holds. On a mesh of a few large blocks this is invisible. On a mesh
 of many small ones it is not: $10^{4}$ photons on each of $2601$ blocks is
 $2.6\times10^{7}$ resident photons, several gigabytes, on blocks holding $256$ cells
@@ -297,7 +297,7 @@ has to fit in memory --- by sharing a per-rank budget among that rank's blocks,
   \label{eq:budget}
 \end{equation}
 the per-block cap still applying on top, so a rank holding few blocks keeps exactly the
-behaviour it had and existing results do not move. Neither figure changes any physics:
+behavior it had and existing results do not move. Neither figure changes any physics:
 \texttt{loop\_max\_size} sets only how many photons a block emits per pass, the remainder
 staying in \texttt{nphremain} for later ones. Measured on \texttt{mc\_isoth} with $512$
 blocks and $10^{7}$ photons, where the $10^{4}$ cap does bind, the budget cut the peak
@@ -359,7 +359,7 @@ asynchronous path, and the conservation identity of Sec.~\ref{sec:conservation} 
 either way. The practical consequence is for debugging rather than for physics: an MPI
 regression cannot be found by diffing outputs unless the synchronous path is selected
 first, and a run-to-run spread of a few tens of photons is easily mistaken for a real
-change in behaviour. Any regression test over MPI must therefore either pin
+change in behavior. Any regression test over MPI must therefore either pin
 \texttt{async\_term = false} or compare statistically.
 
 \item \textbf{Load balance.} Blocks are distributed by cell count, and photons by emission,
