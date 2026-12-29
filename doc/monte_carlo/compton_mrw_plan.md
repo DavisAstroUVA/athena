@@ -669,6 +669,14 @@ the fix to try.  The cap stays: it is right where steps start mid-cell (the sphe
 became exactly step-independent with it) and the regressions pass.  On the flat sphere
 the opacity does not vary along a step, which is why the step size could not show there.
 
+**Not reproduced on the lores snapshot** (2026-12-15, `compton_ddmc_plan.md`, G4).  The
+lores XRB (`athinput.xrb_count_tau3`, analog, 2e5 photons, one seed, 48 ranks) gave
+escapers 101,161, 101,342, 101,185, 101,124 and 101,147 at `stepsize` 0.4, 0.2, 0.1,
+0.05 and 0.025 (binomial error about 220), the band counts flat to about 1 percent and
+0.1 within 0.01 percent of the zero-step limit.  The hires trend above was measured
+before the general pusher took the fluid frame from the cell's u^i and is not yet
+repeated on the present code; until it is, the trapezoid rule is not built.
+
 The balancer run (`d01_accel2_lb`, `lb_initial = photons`) moved 7,612 of 7,680 blocks
 in 120 s and left the busiest rank, 255, at 3.89 times its fair share with 11.7 s, the
 same seconds it had before with different blocks; the costliest blocks became the

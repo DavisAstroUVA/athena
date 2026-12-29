@@ -413,11 +413,11 @@ void InsideHorizon(MonteCarloBlock *pmcb, Photon *pphot, PhotonPusher *ppusher, 
                        i2 >= pmcb->js && i2 <= pmcb->je &&
                        i3 >= pmcb->ks && i3 <= pmcb->ke);
 
-  // Ghost cells are skipped, but no longer because vel is zero there -- GetVelocity and
-  // the other fillers now cover ghosts.  They are skipped because a photon holding ghost
-  // indices sits a long way from that cell's center, at a distance set by the angular
-  // grid rather than the radial one, so including them contributes an offset error the
-  // radial refinement below cannot resolve and that swamps the O(1e-2) being measured.
+  // Ghost cells are skipped, although GetVelocity and the other fillers cover them,
+  // because a photon holding ghost indices sits a long way from that cell's center, at a
+  // distance set by the angular grid rather than the radial one, so including them
+  // contributes an offset error the radial refinement below cannot resolve and that
+  // swamps the O(1e-2) being measured.
   // Sampling them reports a flat 5.2e-1 at every nx1.  Measuring that properly needs a
   // scan in nx2 and nx3, which this test does not do.
   if (pphot->nuser_var > IUUCEN && active) {

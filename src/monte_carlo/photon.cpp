@@ -633,13 +633,13 @@ void Photon::SendToNeighbors() {
       // Hand these to the rank exchange instead of opening a conversation with this one
       // neighbor block.  Everything leaving for that rank, from every block here, goes in
       // one message at the end of the round.  Nothing is sent when there is nothing to
-      // send: the receiver no longer waits on a per-link count, so silence is the signal.
+      // send: the receiver waits on no per-link count, so silence is the signal.
       ParticleBuffer& send = send_[nb.bufid];
       if (send.npar > 0) {
         pmy_mcb->pmy_mc->pexch->Stage(nb.snb.rank, nb.snb.lid, nb.targetid,
                                       send.ibuf, send.rbuf, send.cbuf, send.npar);
-        // Handed over, so empty the slot: the send sweep runs more than once per round
-        // now, and anything still sitting here would be staged a second time.
+        // Handed over, so empty the slot: the send sweep runs more than once per round,
+        // and anything still sitting here would be staged a second time.
         send.npar = 0;
       }
 #endif
@@ -893,7 +893,7 @@ void Photon::CollectPeerRanks(std::vector<bool> &seen) const {
 //! \fn void Photon::AcceptPhotons(int bufid, ...)
 //! \brief fill one receive slot from the rank exchange
 //!
-//! Leaves the buffer in exactly the state an off-rank MPI receive used to leave it in, so
+//! Leaves the buffer in exactly the state the per-link MPI receive leaves it in, so
 //! FlushReceiveBuffer downstream cannot tell the two apart.
 
 void Photon::AcceptPhotons(int bufid, const int *ib, const Real *rb,

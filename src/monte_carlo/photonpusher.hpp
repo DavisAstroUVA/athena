@@ -237,7 +237,6 @@ public:
   void VerletStep(Photon *pphot, Real step, int ip);
 #endif
   void RK4Step(Photon *pphot, Real step, int ip);
-  void SubStep(Real xcon[4], Real kcov[4], Real dl[8]);
   void AdvanceStep(Photon *pphot, Real step, int ip);
   void ConnectionContraction(Photon *pphot, int ip, Real acon[4][4]);
   void ApplyPolarizationRate(const Real acon[4][4], const std::complex<Real> nin[4][4],

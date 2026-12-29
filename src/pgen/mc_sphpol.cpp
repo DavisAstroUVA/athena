@@ -337,11 +337,10 @@ void MonteCarloBlock::InitializePhoton(Photon *pphot, int ips, int ipe, int etyp
     // seeded against a tetrad of our own, with e_(1) grown from -e_theta, and the Stokes
     // parameters are read back by ScatteringStokesToCoherency against the pair
     // MeridianPair builds from k and the frame's third basis vector.  Those two
-    // transverse pairs agree only for special rays -- the meridional and equatorial ones
-    // the driver used to run exclusively -- and for a general ray they differ by a
-    // rotation, so handing over (Q, U) unchanged put an O(1) error into POLRESID that no
-    // refinement removed.  Rotate the linear part by the angle between the two pairs
-    // instead; V is invariant.
+    // transverse pairs agree only for special rays -- the meridional and equatorial
+    // ones -- and for a general ray they differ by a rotation, so handing over (Q, U)
+    // unchanged would put an O(1) error into POLRESID that no refinement removes.
+    // Rotate the linear part by the angle between the two pairs instead; V is invariant.
     pphot->k0p[ip] = en0;
     pphot->k1p[ip] = nr;
     pphot->k2p[ip] = nth;
@@ -681,8 +680,8 @@ void ThomsonRightAngle(MonteCarloBlock *pmcb, Photon *pphot, int ips, int ipe) {
     // generic ray that pair's r is p itself and this reduces to Q = -1; for a ray in a
     // meridional plane the outgoing direction is exactly the frame's z axis, the meridian
     // is undefined, and the framework's fallback pair is not aligned with the scattering
-    // plane, so the hard-coded Q = -1 used to describe the wrong state there.  Projecting
-    // p is right in both cases.
+    // plane, so Q = -1 would describe the wrong state there.  Projecting p is right in
+    // both cases.
     Real p[3] = {n[1]*l[2] - n[2]*l[1], n[2]*l[0] - n[0]*l[2], n[0]*l[1] - n[1]*l[0]};
     Real pmag = std::sqrt(SQR(p[0]) + SQR(p[1]) + SQR(p[2]));
     for (int i = 0; i < 3; ++i) p[i] /= pmag;

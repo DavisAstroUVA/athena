@@ -302,7 +302,7 @@ bool Spectrum::AngleBinsCartesian(Real k[4], int &phibin, int &cthbin) {
         phi = 2 * PI - phi;
     }
   } else {
-    // Previously fell through with ctheta, phi and stheta uninitialized.
+    // ctheta, phi and stheta are set on no other path.
     std::stringstream msg;
     msg << "### FATAL ERROR in function [Spectrum::AngleBinsCartesian]" << std::endl
         << "No angle binning defined for the topology of coordinate system "
@@ -552,7 +552,7 @@ void Spectrum::UpdateSpectrum(Photon *pphot, int ip) {
         if(!AngleBinsSphericalPolar(ksph,phibin,mubin))
             return;
       } else {
-        // Previously fell through and binned with phibin and mubin uninitialized.
+        // phibin and mubin are set on no other path.
         std::stringstream msg;
         msg << "### FATAL ERROR in function [Spectrum::UpdateSpectrum]" << std::endl
             << "Spectra with polar_axis = false require a spherical topology; coordinate "
@@ -1203,16 +1203,14 @@ MCOutput::MCOutput(MonteCarlo *pmc, ParameterInput *pin) {
       std::string type = pin->GetString(pib->block_name,"file_type");
 
       if (type.compare("spec") == 0) {
-        // Spectra used to be refused for a curved metric, for two reasons that no longer
-        // hold.  The angle binning orthonormalized the wavevector with the flat scale
-        // factors, which in Kerr-Schild put the direction off by ~20 degrees at r = 6M
-        // and silently dropped photons below mu ~ 0.35 as ingoing; UpdateSpectrum now
-        // projects through the normal-observer tetrad instead, the same frame the
-        // Stokes parameters are referenced to and the photon list writes.  And the
-        // energy axis binned ep = k^t rather than the conserved -k_t; it now bins
-        // PhotonEnergyAtInfinity under relativistic_output.
+        // Spectra are valid for a curved metric.  UpdateSpectrum projects the wavevector
+        // through the normal-observer tetrad, the same frame the Stokes parameters are
+        // referenced to and the photon list writes (orthonormalizing with the flat scale
+        // factors would put the direction off by ~20 degrees at r = 6M in Kerr-Schild
+        // and drop photons below mu ~ 0.35 as ingoing), and under relativistic_output
+        // the energy axis bins PhotonEnergyAtInfinity, the conserved -k_t, not k^t.
         //
-        // What remains is a convention, shared with PhotonList::AddPhoton: the "global
+        // The angles rest on a convention, shared with PhotonList::AddPhoton: the "global
         // z" the polar_axis binning measures against is the normal observer's third basis
         // vector rotated by the flat R(theta, phi).  In a flat coordinate system that is
         // the global z axis exactly; in a curved one it is the natural observer's-eye
@@ -1291,8 +1289,7 @@ MCOutput::MCOutput(MonteCarlo *pmc, ParameterInput *pin) {
         // Set axis for determining output angles.  A Cartesian-topology grid has no
         // polar axis of its own, so escape angles have to be binned against the
         // Cartesian axes; the alternative branch of UpdateSpectrum has nothing to use.
-        // Previously tested cartesian only, which left minkowski and gr_user defaulting
-        // to polar_axis = false and then binning uninitialized angle indices.
+        // The test is on the topology, so minkowski and gr_user are included.
         if (pmc->topology == MCTOPO_CARTESIAN) {
           pspec->polar_axis = true;
         } else {
@@ -1688,12 +1685,10 @@ void MCOutput::ReceiveMonteCarloSpectrum(Spectrum *pspect, bool add) {
   ne--; ncth--; nphi--;
   std::int64_t nsrun;
   MPI_Status st;
-  // Two corrections to what this used to do.  The count is 1, not size: nsrun is a single
-  // integer, and posting a receive for size of them into it overruns the stack the moment any
-  // sender puts more than one on this tag.  And the source is taken from the first
-  // message rather than left as MPI_ANY_SOURCE on both, so the sample count and the
-  // spectrum that follows it come from the same rank; with ANY_SOURCE twice, one rank's
-  // count could be paired with another's spectrum.
+  // nsrun is a single integer, so the count is 1.  The spectrum is received from the
+  // rank whose count arrived first, so that the sample count and the spectrum that
+  // follows it come from the same rank; MPI_ANY_SOURCE on both could pair one rank's
+  // count with another's spectrum.
   MPI_Recv(&nsrun,1,MPI_INT64_T,MPI_ANY_SOURCE,tag++,MPI_COMM_WORLD,&st);
   MPI_Recv(recv_buf,size,MPI_ATHENA_REAL,st.MPI_SOURCE,tag++,MPI_COMM_WORLD,
            MPI_STATUS_IGNORE);

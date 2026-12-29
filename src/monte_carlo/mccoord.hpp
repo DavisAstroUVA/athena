@@ -123,6 +123,13 @@ public:
   virtual void InverseMetricAndDerivative(Real x[4], Real gcon[4][4],
                                           Real dgcon[4][4][4]);
 
+  //! The right-hand side of the geodesic in Hamiltonian form, H = g^{ab} k_a k_b / 2, at
+  //! (x, k) with k covariant: rhs[0..3] = dx^a/dlambda = g^{ab} k_b and
+  //! rhs[4..7] = dk_a/dlambda = -d_a g^{bc} k_b k_c / 2.  The default contracts
+  //! InverseMetricAndDerivative; Cartesian Kerr-Schild overrides it to contract through
+  //! l^a k_a without forming the derivative array.
+  virtual void GeodesicRHS(Real x[4], Real kcov[4], Real rhs[8]);
+
   Real GetMass() const {return bh_mass_;}
   Real GetSpin() const {return bh_spin_;}
   void SetMass(Real m) {bh_mass_ = m;}
@@ -233,6 +240,7 @@ public:
   void InverseMetricDerivative(Real x[4], Real dgcon[4][4][4]);
   void MetricAndInverse(Real x[4], Real gcov[4][4], Real gcon[4][4]);
   void InverseMetricAndDerivative(Real x[4], Real gcon[4][4], Real dgcon[4][4][4]);
+  void GeodesicRHS(Real x[4], Real kcov[4], Real rhs[8]);
 
 private:
   //! the point quantities of g = eta + f l l: the Kerr radius, f and the spatial null

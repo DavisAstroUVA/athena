@@ -6,11 +6,9 @@
 //! \file mcsnapshot.cpp
 //! \brief reads one MeshBlock's cell data out of an athdf snapshot
 //
-// This replaces the block of near-identical reading code that used to be copied into each
-// athdf-reading problem generator.  The copies had drifted: one passed the collective
-// flag and another did not, one rescaled velocities and another did not, and the field
-// read asked for a layout that neither an Athena++ dump nor an AthenaK-derived one
-// actually has.
+// The one reader every athdf-reading problem generator calls, so that they agree on the
+// collective flag, the velocity rescaling and the layout of the field read, which must
+// match what an Athena++ dump and an AthenaK-derived one actually hold.
 
 // C++ headers
 #include <algorithm>  // max

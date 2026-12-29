@@ -407,10 +407,7 @@ Real DensityProfile(Real x, Real xl, Real xh, Real taul, Real tauh, Real kap) {
 //! \brief opacity-weighted mean intensity
 //!
 //! s carries the photon energy and path length in the frame this moment was enrolled
-//! with, so the affine-parameter conversion no longer has to be rebuilt here.  The
-//! PathWeight() helper this replaced was a coordinate-frame estimator that omitted the
-//! tetrad time component, and was documented as a diagnostic rather than a
-//! frame-consistent energy density.
+//! with, so the affine-parameter conversion is not rebuilt here.
 
 void JMeanOpacity(MonteCarloBlock *pmcb, Photon *pphot, int ip, int imom,
                   const PhotonFrameState &s) {

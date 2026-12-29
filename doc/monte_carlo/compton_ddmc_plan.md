@@ -957,7 +957,36 @@ Checks: the Thomson and Compton cubes (`mc_sphere_isoth`, one rank) and the thic
 Kerr-Schild shell (one rank) bitwise against the binary before the change, the table
 from four ranks bitwise against the serial one, and the X-ray binary on 48 ranks with
 the same lattice (4 428 488 diffusion cells) and the same table, its setup 37 to 40 s
-before and 10 to 11 s after.  The bands (`band_luminosity.py`, lattice over analog
+before and 10 to 11 s after.  The step-size lever was then measured (2026-12-15,
+`$TMPDIR/stepconv`, the profiled input file with one interval of 2e5 photons, analog,
+one seed, 48 ranks, `stepsize` 0.4, 0.2, 0.1, 0.05 and 0.025): escapers 101 161,
+101 342, 101 185, 101 124 and 101 147 (binomial error about 220), the absorbed and
+removed counts as flat, the escaper counts in each band from 0.1 to 30 keV flat to
+about 1 percent, and a straight-line fit putting 0.1 within 0.01 percent of the
+zero-step limit (chi-squared 0.6 on 3 degrees of freedom).  This snapshot has no
+measurable step-size dependence, so the trapezoid extinction has nothing to remove
+here; the transport wall time was 20, 26, 34, 54 and 88 s, so `stepsize` 0.4 is
+1.7 times faster than 0.1 at no measured cost, the face stops bounding the gain.
+The hires count's linear trend (`compton_mrw_plan.md`, 2026-10-17, about 9 percent
+between 0.05 and 0.5) was measured before the general pusher's fluid frame was taken
+from the cell's u^i and has not been repeated; that repeat on the cluster (the short
+hires input file at 0.05, 0.1 and 0.5, one seed) decides whether any step-size
+dependence remains and whether the step can be raised in production.  The step's own
+cost was cut next (2026-12-16, `$TMPDIR/rhsbench`, `$TMPDIR/rhschk`): each RK4 substep
+filled the 16 entries of g^{ab} and the 64 of its derivative and contracted them with k,
+while in Cartesian Kerr-Schild g^{ab} = eta^{ab} - f l^a l^b puts every contraction
+through the one scalar L = l^a k_a, so `MCCoord::GeodesicRHS` (the former body of
+`GeneralPusher::SubStep`, kept as the default for every other coordinate class, and
+called by `RK4Step` directly, `SubStep` being removed) is
+overridden in `MCKerrSchildCartesian` by the contracted form, and the `std::hypot` in
+`PointQuantities` became a plain sum of squares (its overflow guard cost a third of the
+point evaluation).  A substep went from 132 ns to 37 ns in a standalone benchmark,
+agreeing to 4.5e-16.  Checks: the spherical Kerr-Schild thick shell, which keeps the
+default path, bitwise against the binary before; `poltest.py` passes (Cartesian
+Kerr-Schild); the XRB on 48 ranks, five alternating analog pairs at 2e5 photons, escapers
+101 189 against 101 220 in the mean (error about 100), wall time 23.2 to 29.9 s before and
+16.5 to 22.4 s after (medians 23.7 and 17.0, 1.39 times), and the lattice pair 43.7 s
+against 27.9 s (1.56 times) with escapers 102 921 and 102 919.  The bands (`band_luminosity.py`, lattice over analog
 with the error from both runs' four-output scatter): total 0.94 +- 0.04, 0.1 to 0.3
 keV 0.86 +- 0.08, 0.3 to 1 keV 0.90 +- 0.05, 1 to 3 keV 0.94 +- 0.05, 3 to 10 keV 1.06
 +- 0.28; every band within 2 sigma of the scatter, which is the gate, but the scatter

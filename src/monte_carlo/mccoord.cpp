@@ -187,8 +187,7 @@ MCCoord::MCCoord(Coordinates *pcoord, MonteCarloBlock *pmcb) {
         // Volume in cgs units
         vol(k,j,i) = pcoord->GetCellVolume(k,j,i) * pow(pmcb->l_cgs,3);
         // Only a curved metric can put a coordinate singularity inside the domain; in a
-        // flat spacetime a NaN volume is a bug and should not be quietly zeroed.  This
-        // used to test for gr_user, which was a proxy for the same thing.
+        // flat spacetime a NaN volume is a bug and should not be quietly zeroed.
         if (std::isnan(vol(k,j,i)) && pmcb->curved_metric) {
           // at the singularity set volume to zero
          vol(k,j,i) = 0.;
@@ -335,8 +334,8 @@ void MCCoord::Connect(Real x[4], Real gamma[4][4][4]) {
 //! \fn void MCCoord::MetricAndInverse(Real x[4], Real gcov[4][4], Real gcon[4][4])
 //! \fn void MCCoord::InverseMetricAndDerivative(Real x[4], Real gcon[4][4],
 //!                                              Real dgcon[4][4][4])
-//! \brief the fused pairs, by default the two single calls in the order the general
-//!        pusher used to make them; see the declaration for why they exist
+//! \brief the fused pairs, by default the two single calls in turn; see the
+//!        declaration for why they exist
 
 void MCCoord::MetricAndInverse(Real x[4], Real gcov[4][4], Real gcon[4][4]) {
   Metric(x, gcov);
@@ -347,6 +346,41 @@ void MCCoord::InverseMetricAndDerivative(Real x[4], Real gcon[4][4],
                                          Real dgcon[4][4][4]) {
   InverseMetric(x, gcon);
   InverseMetricDerivative(x, dgcon);
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn void MCCoord::GeodesicRHS(Real x[4], Real kcov[4], Real rhs[8])
+//! \brief dx^a/dlambda and dk_a/dlambda from the inverse metric and its derivative at x
+
+void MCCoord::GeodesicRHS(Real x[4], Real kcov[4], Real rhs[8]) {
+  for (int i = 0; i < 8; i++)
+    rhs[i] = 0.0;
+
+  // One point evaluation for both: the inverse metric and its derivative share their
+  // intermediates in every metric that has any.
+  Real gcon[4][4];
+  Real dgcon[4][4][4];
+  InverseMetricAndDerivative(x, gcon, dgcon);
+  for (int j = 0; j < 4; j++)
+    for (int i = 0; i < 4; i++)
+      rhs[j] += gcon[j][i] * kcov[i];
+
+  // Every metric the module integrates is stationary, so the time derivative of g^{ab}
+  // is identically zero and dk_t/dlambda = 0: rhs[4] stays zero, and a time-dependent
+  // metric would have to start this loop at zero.
+  //
+  // d_k g^{ji} is symmetric in (j,i), and every coordinate class fills both triangles,
+  // so the double sum is the diagonal plus twice the upper triangle: thirty products per
+  // k instead of forty-eight.
+  for (int k = 1; k < 4; k++) {
+    Real sum = 0.;
+    for (int j = 0; j < 4; j++) {
+      const Real kj = kcov[j];
+      sum += dgcon[k][j][j] * kj * kj;
+      for (int i = j+1; i < 4; i++) sum += 2.0 * dgcon[k][j][i] * kj * kcov[i];
+    }
+    rhs[k+4] = -0.5 * sum;
+  }
 }
 
 //----------------------------------------------------------------------------------------
@@ -635,10 +669,9 @@ MCKerrSchild::~MCKerrSchild() {
 //! \fn void MCKerrSchild::PointQuantities(const Real x[4], Point &p) const
 //! \brief everything the spherical Kerr-Schild metric functions share at one point
 //
-// One sin, one cos and the handful of products below used to be recomputed by each of
-// Metric, InverseMetric and InverseMetricDerivative, which the general pusher calls at
-// the same point several times per step.  The expressions are kept exactly as those
-// functions had them, so assembling from this struct reproduces their values bit for bit.
+// One sin, one cos and the handful of products below are shared by Metric,
+// InverseMetric and InverseMetricDerivative, which the general pusher calls at the same
+// point several times per step, so each is computed once per point.
 
 void MCKerrSchild::PointQuantities(const Real x[4], Point &p) const {
   p.a = bh_spin_;
@@ -969,19 +1002,22 @@ MCKerrSchildCartesian::~MCKerrSchildCartesian() {
 //
 // g = eta + f l l with l null; every metric function of this class starts from the Kerr
 // radius r, f and the spatial null vector, and the derivative also needs their gradients.
-// Metric, InverseMetric and InverseMetricDerivative used to recompute the hypot, the sqrt
-// and the divisions independently, several times per step at the same point.  The
-// expressions are exactly the ones those functions had, so assembling from this struct
-// reproduces their values bit for bit.  PointDerivatives includes PointQuantities.
+// Metric, InverseMetric, InverseMetricDerivative and GeodesicRHS all start from it, so
+// the square roots and divisions are taken once per point.  PointDerivatives includes
+// PointQuantities.
 
 void MCKerrSchildCartesian::PointQuantities(const Real x[4], Point &p) const {
   p.a = bh_spin_;
   p.m = bh_mass_;
   p.a2 = p.a * p.a;
   p.rr2 = x[IMC1] * x[IMC1] + x[IMC2] * x[IMC2] + x[IMC3] * x[IMC3];
-  p.r2 = 0.5 * (p.rr2 - p.a2 + std::hypot(p.rr2 - p.a2, 2.0 * p.a * x[IMC3]));
+  // Both terms under the root are non-negative and at most of order r^4 on any mesh, so
+  // the plain sum of squares neither overflows nor cancels; std::hypot's scaling guard
+  // costs a third of this function.
+  p.r2 = 0.5 * (p.rr2 - p.a2
+                + std::sqrt(SQR(p.rr2 - p.a2) + 4.0 * p.a2 * x[IMC3] * x[IMC3]));
   p.r = std::sqrt(p.r2);
-  // Three reciprocals here replace some twenty divisions across the derivatives.
+  // Three reciprocals here serve some twenty divisions across the derivatives.
   p.inv_den = 1.0 / (p.r2 * p.r2 + p.a2 * x[IMC3] * x[IMC3]);
   p.inv_ra2 = 1.0 / (p.r2 + p.a2);
   p.inv_r = 1.0 / p.r;
@@ -1211,7 +1247,7 @@ void MCKerrSchildCartesian::InverseMetricDerivative(Real x[4], Real dgcon[4][4][
 //!                                                   Real gcon[4][4])
 //! \fn void MCKerrSchildCartesian::InverseMetricAndDerivative(Real x[4], Real gcon[4][4],
 //!                                                            Real dgcon[4][4][4])
-//! \brief the fused pairs: one hypot, one sqrt, one null vector for both outputs
+//! \brief the fused pairs: one Kerr radius and one null vector for both outputs
 
 void MCKerrSchildCartesian::MetricAndInverse(Real x[4], Real gcov[4][4],
                                              Real gcon[4][4]) {
@@ -1227,6 +1263,43 @@ void MCKerrSchildCartesian::InverseMetricAndDerivative(Real x[4], Real gcon[4][4
   PointDerivatives(x, p);
   FillInverse(p, gcon);
   FillInverseDerivative(p, dgcon);
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn void MCKerrSchildCartesian::GeodesicRHS(Real x[4], Real kcov[4], Real rhs[8])
+//! \brief the geodesic right-hand side contracted through L = l^a k_a
+//
+// With g^{ab} = eta^{ab} - f l^a l^b and l^0 = -1, every contraction with k goes through
+// the one scalar L = l^a k_a:
+//
+//   g^{ab} k_b                  = eta^{ab} k_b - f L l^a,
+//   -d_m g^{ab} k_a k_b / 2     = d_m f L^2 / 2 + f L (d_m l^a) k_a,
+//
+// so the right-hand side needs the point quantities and their gradients and nothing of
+// the size of the derivative array.  l^0 is constant, so (d_m l^a) k_a runs over the
+// spatial components, and the metric is stationary, so dk_t/dlambda = 0.
+
+void MCKerrSchildCartesian::GeodesicRHS(Real x[4], Real kcov[4], Real rhs[8]) {
+  Point p;
+  PointDerivatives(x, p);
+  const Real lk = -kcov[IMC0] + p.l1 * kcov[IMC1] + p.l2 * kcov[IMC2]
+                  + p.l3 * kcov[IMC3];
+  const Real flk = p.f * lk;
+  const Real half_lk2 = 0.5 * lk * lk;
+  rhs[IMC0] = -kcov[IMC0] + flk;
+  rhs[IMC1] = kcov[IMC1] - flk * p.l1;
+  rhs[IMC2] = kcov[IMC2] - flk * p.l2;
+  rhs[IMC3] = kcov[IMC3] - flk * p.l3;
+  rhs[4 + IMC0] = 0.0;
+  rhs[4 + IMC1] = p.df_dx * half_lk2
+                 + flk * (p.dl1_dx * kcov[IMC1] + p.dl2_dx * kcov[IMC2]
+                          + p.dl3_dx * kcov[IMC3]);
+  rhs[4 + IMC2] = p.df_dy * half_lk2
+                 + flk * (p.dl1_dy * kcov[IMC1] + p.dl2_dy * kcov[IMC2]
+                          + p.dl3_dy * kcov[IMC3]);
+  rhs[4 + IMC3] = p.df_dz * half_lk2
+                 + flk * (p.dl1_dz * kcov[IMC1] + p.dl2_dz * kcov[IMC2]
+                          + p.dl3_dz * kcov[IMC3]);
 }
 
 //----------------------------------------------------------------------------------------

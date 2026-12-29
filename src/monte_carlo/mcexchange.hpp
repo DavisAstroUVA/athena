@@ -14,15 +14,14 @@
 // It is not fine on a mesh read from an AMR snapshot: with 83231 blocks of 8x4x8 cells on
 // 32 ranks, roughly a third of the ~56 neighbor links per block cross a rank boundary, so
 // each rank issues on the order of 50000 blocking sends per round and every rank waits on
-// the slowest of them.  Measured on a 4096-block test problem, going from 1 rank to 8
-// made the run more than ten times *slower*.
+// the slowest of them.  On a 4096-block test problem, going from 1 rank to 8 under the
+// per-block protocol makes the run more than ten times *slower*.
 //
 // Each rank has only 11 to 17 distinct peers in that same measurement, though, so this
 // collects everything leaving for a given rank into one buffer and sends it once.  The
-// photons themselves are untouched: the per-block packing, and the direct hand-off
-// between blocks that share a rank, both work exactly as before.  What changes is that a
-// block no longer talks to a neighbor block across a rank boundary; a rank talks to a
-// rank.
+// photons themselves are packed per block, and blocks that share a rank hand them over
+// directly, under either protocol; the difference is that across a rank boundary a rank
+// talks to a rank rather than a block to a neighbor block.
 
 // C++ headers
 #include <complex>

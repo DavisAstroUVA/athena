@@ -312,9 +312,6 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
     case MCCOORD_KERR_SCHILD_CARTESIAN:
       GetZonePosition = GetZonePositionCartesian;
       ppusher = new GeneralPusher(this);
-      // Previously this branch built no coordinate object at all when pmb was nullptr and
-      // then dereferenced it for SetSpin, and read coord/a and coord/m unconditionally
-      // even though the MeshBlock path already supplies them.
       pcoord = (pmb != nullptr) ? new MCKerrSchildCartesian(pmb->pcoord,this)
                                 : new MCKerrSchildCartesian(mc1,mc2,mc3,pmy_mc->compute_dmin);
       set_bh_params = (pmb == nullptr);
@@ -376,8 +373,7 @@ MonteCarloBlock::MonteCarloBlock(MeshBlock *pmb,  MCBlockSize *pblsize, MonteCar
     boost_cmv.NewAthenaArray(ncells3,ncells2,ncells1,4,4);
     boost_lab.NewAthenaArray(ncells3,ncells2,ncells1,4,4);
   }
-  // The two storage conventions, which are deliberately not the same thing and used to
-  // share one array name:
+  // The two storage conventions, which are deliberately not the same thing:
   //
   //   flat spacetime -- vel holds (gamma, gamma*beta^i) in the orthonormal frame.  The
   //     metric is constant across a cell, so a vector normalized at the cell center is
@@ -1607,10 +1603,9 @@ void MonteCarloBlock::NormalizeMoments(bool normalize) {
 
 void MonteCarloBlock::ResetMoments(int etype) {
   // Every moment array that exists, ghost cells included.  Which arrays exist depends
-  // on the outputs and user moments requested, and call_moments is true if any does:
-  // this used to zero the lab array alone, which is not allocated when only user
-  // moments are enrolled (a segfault at the top of every dynamic cycle), and it left
-  // the other frames and the user moments accumulating across cycles.
+  // on the outputs and user moments requested, and call_moments is true if any does;
+  // the lab array is not allocated when only user moments are enrolled, and every frame
+  // and the user moments must start each cycle at zero.
   AthenaArray<Real> *per_type[] = {&moments, &moments_com, &moments_coord};
   AthenaArray<Real> *shared[] = {&moments_user, &moments_scat, &moments_scat_error};
   for (AthenaArray<Real> *a : per_type) {

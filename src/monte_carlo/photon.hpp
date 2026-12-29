@@ -97,7 +97,7 @@ public:
   void CollectPeerRanks(std::vector<bool> &seen) const;
 
   //! copy photons that arrived through the rank exchange into one receive slot, exactly
-  //! as an off-rank MPI receive used to fill it
+  //! as the per-link MPI receive fills it
   void AcceptPhotons(int bufid, const int *ib, const Real *rb,
                      const std::complex<Real> *cb, int npar);
 

@@ -181,8 +181,8 @@ void MeshBlock::ProblemGenerator(ParameterInput *pin) {
   // All of the hyperslab bookkeeping now lives in MCReadSnapshotBlock, which locates the
   // variables by name from the file itself.  That covers both an Athena++ dump (rho,
   // press, vel1) and one converted from an AthenaK run (dens, eint, velx), so the
-  // <problem>/dataset_cons, index_* and athenak_input keys are no longer needed: the
-  // internal-energy-to-pressure conversion is driven by what the file actually holds.
+  // file needs no <problem> keys to say which it is: the internal-energy-to-pressure
+  // conversion is driven by what the file actually holds.
   // Mesh::nblist is private to everything but MeshBlock, so the collective-read padding
   // count is gathered here and handed over.
   int max_blocks_per_rank = 0;

@@ -107,16 +107,16 @@ void FromScatteringBasis(MonteCarloBlock *pmcb, Photon *pphot, int ip) {
 //
 // Returns false only when the stored direction has no magnitude.  A photon exactly along
 // the frame's z axis, where the meridian is undefined, gets MeridianPair's deterministic
-// fallback rather than a refusal: refusing used to leave the coherency tensor stale
-// across a scatter whose outgoing direction happened to be that axis, which a
-// right-angle scatter of any ray in a meridional plane produces exactly.
+// fallback rather than a refusal: a refusal would leave the coherency tensor stale
+// across a scatter whose outgoing direction is that axis, which a right-angle scatter
+// of any ray in a meridional plane produces exactly.
 
 static bool MeridianBasis(MonteCarloBlock *pmcb, Photon *pphot, int ip,
                           Real econ[4][4], Real ecov[4][4], Real lhat[3], Real rhat[3]) {
 
   // The frame k is expressed in at a scattering, from the one function that defines it,
   // so the wavevector the transport produced and the axes Q and U are referenced to
-  // cannot come apart.  See photon_frames.hpp for what used to go wrong here.
+  // cannot come apart.
   ComovingFrame(pmcb, pphot, ip, econ, ecov);
 
   // k as stored is already in this frame and is a unit direction there

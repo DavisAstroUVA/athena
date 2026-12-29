@@ -398,42 +398,42 @@ void GeneralPusher::RK4Step(Photon *pphot, Real step, int ip) {
     for (int i = 0; i < 4; i++)
       k0[j] += gcov[j][i]*kcon[i];
   }
-  Real dl[8], x[4], k[4], xs[4], ks[4];
-  // first stubstep
-  SubStep(x0,k0,dl);
+  Real rhs[8], x[4], k[4], xs[4], ks[4];
+  // first substep
+  pcoord->GeodesicRHS(x0, k0, rhs);
   for (int i = 0; i < 4; i++) {
-    x[i] = x0[i] + step / 6. * dl[i];
-    k[i] = k0[i] + step / 6. * dl[i+4];
+    x[i] = x0[i] + step / 6. * rhs[i];
+    k[i] = k0[i] + step / 6. * rhs[i+4];
   }
   // second substep
   for (int i = 0; i < 4; i++) {
-    xs[i] = x0[i] + 0.5 * step * dl[i];
-    ks[i] = k0[i] + 0.5 * step * dl[i+4];
+    xs[i] = x0[i] + 0.5 * step * rhs[i];
+    ks[i] = k0[i] + 0.5 * step * rhs[i+4];
   }
-  SubStep(xs,ks,dl);
+  pcoord->GeodesicRHS(xs, ks, rhs);
   for (int i = 0; i < 4; i++) {
-    x[i] += step / 3. * dl[i];
-    k[i] += step / 3. * dl[i+4];
+    x[i] += step / 3. * rhs[i];
+    k[i] += step / 3. * rhs[i+4];
   }
   // third substep
   for (int i = 0; i < 4; i++) {
-    xs[i] = x0[i] + 0.5 * step * dl[i];
-    ks[i] = k0[i] + 0.5 * step * dl[i+4];
+    xs[i] = x0[i] + 0.5 * step * rhs[i];
+    ks[i] = k0[i] + 0.5 * step * rhs[i+4];
   }
-  SubStep(xs,ks,dl);
+  pcoord->GeodesicRHS(xs, ks, rhs);
   for (int i = 0; i < 4; i++) {
-    x[i] += step / 3. * dl[i];
-    k[i] += step / 3. * dl[i+4];
+    x[i] += step / 3. * rhs[i];
+    k[i] += step / 3. * rhs[i+4];
   }
   // fourth substep
   for (int i = 0; i < 4; i++) {
-    xs[i] = x0[i] + step * dl[i];
-    ks[i] = k0[i] + step * dl[i+4];
+    xs[i] = x0[i] + step * rhs[i];
+    ks[i] = k0[i] + step * rhs[i+4];
   }
-  SubStep(xs,ks,dl);
+  pcoord->GeodesicRHS(xs, ks, rhs);
   for (int i = 0; i < 4; i++) {
-    x[i] += step / 6. * dl[i];
-    k[i] += step / 6. * dl[i+4];
+    x[i] += step / 6. * rhs[i];
+    k[i] += step / 6. * rhs[i+4];
   }
 
   // Raise k with g^{mu nu} and renormalize with g_{mu nu}, both at the new point: one
@@ -506,55 +506,6 @@ void GeneralPusher::MetricPairAt(Real x[4], Real gcov[4][4], Real gcon[4][4]) {
     return;
   }
   pcoord->MetricAndInverse(x, gcov, gcon);
-}
-
-//----------------------------------------------------------------------------------------
-//! \fn void GeneralPusher::SubStep(Real xcon[4], Real kcov[4], Real dl[9])
-//! \brief performs a single verlet integration step
-
-void GeneralPusher::SubStep(Real xcon[4], Real kcov[4], Real dl[8]) {
-
-  for (int i = 0; i < 8; i++)
-    dl[i] = 0.0;
-
-  // One point evaluation for both: the inverse metric and its derivative share their
-  // intermediates in every metric that has any (see MCCoord::InverseMetricAndDerivative).
-  Real gcon[4][4];
-  Real dgcon[4][4][4];
-  pcoord->InverseMetricAndDerivative(xcon, gcon, dgcon);
-  for (int j = 0; j < 4; j++)
-    for (int i = 0; i < 4; i++)
-      dl[j] += gcon[j][i] * kcov[i];
-
-  // Every metric the module integrates is stationary, so the time derivative of g^{ab}
-  // is identically zero and dk_t/dl = 0: the k = 0 slice of this contraction only ever
-  // subtracted zeros.  dl[4] was zeroed above and stays so.  A time-dependent metric
-  // would have to start this loop at zero again.
-  //
-  // d_k g^{ji} is symmetric in (j,i), and every coordinate class fills both triangles,
-  // so the double sum is the diagonal plus twice the upper triangle: thirty products per
-  // k instead of forty-eight.
-  for (int k = 1; k < 4; k++) {
-    Real sum = 0.;
-    for (int j = 0; j < 4; j++) {
-      const Real kj = kcov[j];
-      sum += dgcon[k][j][j] * kj * kj;
-      for (int i = j+1; i < 4; i++) sum += 2.0 * dgcon[k][j][i] * kj * kcov[i];
-    }
-    dl[k+4] = -0.5 * sum;
-  }
-  // proper distance
-  //Real gcov[4][4];
-  //pcoord->Metric(xcon, gcov);
-  /*Real ku[4] = {};
-  for (int j = 1; j < 4; j++)
-    for (int i = 0; i < 4; i++)
-      ku[j] += (gcon[j][i] - gcon[0][j] * gcon[0][i] / gcon[0][0]) * kcov[i];
-  for (int j = 1; j < 4; j++)
-    for (int i = 1; i < 4; i++)
-      dl[8] += gcov[j][i] * ku[j] * ku[i];
-      dl[8] = -std::sqrt(dl[8]);*/
-
 }
 
 //----------------------------------------------------------------------------------------
